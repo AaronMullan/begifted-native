@@ -1,50 +1,131 @@
-# Welcome to your Expo app 👋
+# BeGifted
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+BeGifted is a gift-planning app for people who want to give thoughtful gifts without
+scrambling the week before. You tell it about the people you give to in plain
+conversation; it turns that into structured profiles and dated occasions (birthdays,
+anniversaries, holidays), then generates and keeps refreshing gift ideas for each one,
+with reminders before each occasion. This repo is the Expo / React Native client,
+shipped to iOS and Android and deployed to the web.
 
-## Get started
+**Live:** [begifted.vercel.app](https://begifted.vercel.app)
 
-1. Install dependencies
+<!-- TODO(Aaron): add 2–4 screenshots (home, a person's profile, gift ideas, add-a-person conversation).
+     Suggested location: docs/screenshots/, then reference them here, e.g.
+     <img src="docs/screenshots/home.png" width="240" /> -->
 
-   ```bash
-   npm install
-   ```
+## Highlights
 
-2. Start the app
+- **AI in the product, not bolted on.** Adding a person is a conversation: a Supabase
+  edge function extracts name, relationship, interests and occasions from natural
+  language. Gift ideas come from web-search-capable models (OpenAI, Anthropic, Google)
+  behind a provider-agnostic client, with the active model and prompts switchable at
+  runtime from an admin panel and a prompt playground for testing changes.
+- **Safety evals.** A scheduled GitHub Actions job runs an eval set against the deployed
+  conversation function, with an LLM judge classifying each response as refused or
+  proceeded. It fails on hard-floor regressions (must-refuse categories, or an
+  over-refusal rate above a set limit) rather than gating merges on noisy output.
+- **Disciplined OTA releases.** JS updates ship through EAS Update, gated by
+  `runtimeVersion` (`appVersion` policy) so native-dependency changes can't reach
+  incompatible binaries. `npm run update` runs a preflight that refuses to publish a
+  bundle missing its Sentry DSN. Release notes are compiled from per-ticket changelog
+  fragments (`changelog.d/`) into [CHANGELOG.md](CHANGELOG.md).
+- **CI on every PR.** Prettier, ESLint, Jest + React Native Testing Library (run twice,
+  in UTC and east of Greenwich, to catch date bugs), and Deno tests for edge functions.
+  Husky runs lint-staged on commit and `tsc --noEmit` on push.
+- **Infrastructure as PRs.** Merging to `main` auto-applies SQL migrations and deploys
+  edge functions via GitHub Actions; nothing is deployed from a laptop.
+- **Typed, cached data layer.** Strict TypeScript with typed routes, all Supabase access
+  in one domain-split API layer, and TanStack Query with centralized query keys and an
+  AsyncStorage-persisted cache. React Compiler handles memoization.
 
-   ```bash
-   npx expo start
-   ```
+## Tech stack
 
-In the output, you'll find options to open the app in a
+| Area          | Tools                                                                       |
+| ------------- | --------------------------------------------------------------------------- |
+| App           | Expo SDK 57, React Native 0.86, React 19, TypeScript, Expo Router (typed routes) |
+| UI            | React Native Paper (MD3), Reanimated, Gesture Handler, Gorhom Bottom Sheet  |
+| Data          | TanStack Query (persisted), Supabase JS, React Hook Form                    |
+| Backend       | Supabase (Postgres + RLS, Auth, Storage, Deno edge functions)               |
+| AI            | OpenAI, Anthropic and Google models via a shared client                     |
+| Auth          | Email, Sign in with Apple, Google Sign-In                                   |
+| Ops           | EAS Build / Update, Vercel (web), Sentry, Expo push notifications, GitHub Actions |
+| Testing       | Jest, React Native Testing Library, Deno test, LLM-judged safety evals      |
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+## Architecture
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+```mermaid
+flowchart LR
+  App["Expo app<br/>(iOS / Android / web)"]
+  subgraph Supabase
+    DB[("Postgres + RLS")]
+    Auth["Auth"]
+    Edge["Edge functions<br/>(Deno)"]
+  end
+  API["Private Next.js API<br/>(gift generation, cron)"]
+  AI["AI providers<br/>OpenAI / Anthropic / Google"]
+  Push["Expo push"]
 
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+  App <--> Auth
+  App <--> DB
+  App --> Edge
+  App -->|"generate gifts,<br/>check links"| API
+  Edge --> AI
+  Edge --> DB
+  API --> AI
+  API --> DB
+  API --> Push --> App
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+- The **client** talks to Supabase directly for auth and data (protected by row-level
+  security), calls edge functions for conversational intake and profile synthesis, and
+  renders in-app notifications from the database.
+- **Gift generation lives in a separate, private Next.js backend.** It calls web-search
+  models to find gift ideas, stores them in Supabase, runs a daily cron for upcoming
+  occasions, and sends notifications both in-app and via Expo push.
+- Prompts and the active AI model are stored in Postgres, so they can be versioned and
+  changed without a deploy.
 
-## Learn more
+## Getting started
 
-To learn more about developing your project with Expo, look at the following resources:
+Requires Node 24 (`nvm use` reads `.nvmrc`).
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```bash
+npm install
+npm start          # Expo dev server; or npm run ios / android / web
+```
 
-## Join the community
+Environment variables (put them in `.env.local`; `EXPO_PUBLIC_*` values are inlined at
+build time):
 
-Join our community of developers creating universal apps.
+- `EXPO_PUBLIC_SENTRY_DSN` — crash reporting and in-app feedback
+- `EXPO_PUBLIC_FAQ_SHEET_ID`, `EXPO_PUBLIC_FAQ_SHEET_GID` — FAQ content source
+- `SENTRY_AUTH_TOKEN` — source-map upload during EAS builds
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+See [ENV_AND_DEPLOY.md](ENV_AND_DEPLOY.md) for setting these on Vercel and EAS.
+
+Other useful scripts:
+
+```bash
+npm test           # Jest
+npm run typecheck  # tsc --noEmit
+npm run lint       # ESLint
+npm run update     # OTA publish (preflight, then eas update)
+```
+
+## Project structure
+
+```
+app/                 Expo Router screens: (tabs), onboarding, gifts, admin, auth
+components/          UI components, grouped by feature
+hooks/               TanStack Query hooks and flow logic
+lib/                 API layer (lib/api/), query keys, theme, design tokens
+utils/               Pure helpers (occasion dates, budgets, calendar)
+supabase/
+  functions/         Deno edge functions + shared AI client
+  migrations/        SQL migrations, auto-applied on merge
+  safety-evals/      LLM-judged safety eval harness
+scripts/             Migration applier, OTA preflight, maintenance scripts
+docs/                Design system, audits, implementation plans
+changelog.d/         Per-ticket release-note fragments
+.github/workflows/   CI, migrations, edge-function deploys, safety evals
+```
