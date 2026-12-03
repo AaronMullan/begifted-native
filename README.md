@@ -9,9 +9,12 @@ shipped to iOS and Android and deployed to the web.
 
 **Live:** [begifted.vercel.app](https://begifted.vercel.app)
 
-<!-- TODO(Aaron): add 2–4 screenshots (home, a person's profile, gift ideas, add-a-person conversation).
-     Suggested location: docs/screenshots/, then reference them here, e.g.
-     <img src="docs/screenshots/home.png" width="240" /> -->
+<p>
+  <img src="docs/screenshots/home.png" width="200" alt="Home: the next occasion (a birthday in 9 days) with a link to gift ideas, then upcoming occasions" />
+  <img src="docs/screenshots/gift-ideas.png" width="200" alt="Gift ideas for one person: a product card with price, link and a short reason it fits them" />
+  <img src="docs/screenshots/profile.png" width="200" alt="A person's profile: BeGifted's summary of who they are, their moments, and gift preferences" />
+  <img src="docs/screenshots/people.png" width="200" alt="People list: each person with their next occasion" />
+</p>
 
 ## Highlights
 
