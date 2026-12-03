@@ -19,6 +19,9 @@
     "test:tz": "TZ=Asia/Tokyo jest utils/__tests__/occasion-dates.test.ts",
     "prepare": "husky"
   },
+  "engines": {
+    "node": "24.x"
+  },
   "expo": {
     "install": {
       "exclude": [
