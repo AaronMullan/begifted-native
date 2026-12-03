@@ -43,16 +43,16 @@ shipped to iOS and Android and deployed to the web.
 
 ## Tech stack
 
-| Area          | Tools                                                                       |
-| ------------- | --------------------------------------------------------------------------- |
-| App           | Expo SDK 57, React Native 0.86, React 19, TypeScript, Expo Router (typed routes) |
-| UI            | React Native Paper (MD3), Reanimated, Gesture Handler, Gorhom Bottom Sheet  |
-| Data          | TanStack Query (persisted), Supabase JS, React Hook Form                    |
-| Backend       | Supabase (Postgres + RLS, Auth, Storage, Deno edge functions)               |
-| AI            | OpenAI, Anthropic and Google models via a shared client                     |
-| Auth          | Email, Sign in with Apple, Google Sign-In                                   |
-| Ops           | EAS Build / Update, Vercel (web), Sentry, Expo push notifications, GitHub Actions |
-| Testing       | Jest, React Native Testing Library, Deno test, LLM-judged safety evals      |
+| Area    | Tools                                                                             |
+| ------- | --------------------------------------------------------------------------------- |
+| App     | Expo SDK 57, React Native 0.86, React 19, TypeScript, Expo Router (typed routes)  |
+| UI      | React Native Paper (MD3), Reanimated, Gesture Handler, Gorhom Bottom Sheet        |
+| Data    | TanStack Query (persisted), Supabase JS, React Hook Form                          |
+| Backend | Supabase (Postgres + RLS, Auth, Storage, Deno edge functions)                     |
+| AI      | OpenAI, Anthropic and Google models via a shared client                           |
+| Auth    | Email, Sign in with Apple, Google Sign-In                                         |
+| Ops     | EAS Build / Update, Vercel (web), Sentry, Expo push notifications, GitHub Actions |
+| Testing | Jest, React Native Testing Library, Deno test, LLM-judged safety evals            |
 
 ## Architecture
 
@@ -101,7 +101,6 @@ Environment variables (put them in `.env.local`; `EXPO_PUBLIC_*` values are inli
 build time):
 
 - `EXPO_PUBLIC_SENTRY_DSN` — crash reporting and in-app feedback
-- `EXPO_PUBLIC_FAQ_SHEET_ID`, `EXPO_PUBLIC_FAQ_SHEET_GID` — FAQ content source
 - `SENTRY_AUTH_TOKEN` — source-map upload during EAS builds
 
 See [ENV_AND_DEPLOY.md](ENV_AND_DEPLOY.md) for setting these on Vercel and EAS.

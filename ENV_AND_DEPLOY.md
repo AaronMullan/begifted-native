@@ -4,14 +4,12 @@ The app reads only a few environment variables. `EXPO_PUBLIC_*` values are inlin
 
 ## App variables
 
-| Name                        | Used for                                                                                | If missing                                    |
-| --------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `EXPO_PUBLIC_SENTRY_DSN`    | Crash reporting and the in-app feedback widget (`app/_layout.tsx`)                      | Sentry is off; feedback is silently discarded |
-| `EXPO_PUBLIC_FAQ_SHEET_ID`  | Google Sheet the FAQ screen reads (`lib/faq-sheet.ts`)                                  | The built-in FAQ list is shown                |
-| `EXPO_PUBLIC_FAQ_SHEET_GID` | Tab within that sheet                                                                   | Tab `0`                                       |
-| `SENTRY_AUTH_TOKEN`         | Uploading source maps to Sentry during a build (scope `project:releases`). Not bundled. | Source maps aren't uploaded                   |
+| Name                     | Used for                                                                                | If missing                                    |
+| ------------------------ | --------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `EXPO_PUBLIC_SENTRY_DSN` | Crash reporting and the in-app feedback widget (`app/_layout.tsx`)                      | Sentry is off; feedback is silently discarded |
+| `SENTRY_AUTH_TOKEN`      | Uploading source maps to Sentry during a build (scope `project:releases`). Not bundled. | Source maps aren't uploaded                   |
 
-Some values are hardcoded rather than read from the environment. They are not secrets, but changing them means a code change:
+The FAQ copy lives in `data/faqs.ts`; edit it there. Some other values are hardcoded rather than read from the environment. They are not secrets, but changing them means a code change:
 
 - the Supabase URL and publishable key in `lib/supabase.ts`
 - the email redirect URLs (`https://begifted.vercel.app/...`) in `lib/supabase.ts`
@@ -23,7 +21,6 @@ Put the variables in `.env.local` at the repo root. It is gitignored. Expo loads
 
 ```bash
 EXPO_PUBLIC_SENTRY_DSN=https://...
-EXPO_PUBLIC_FAQ_SHEET_ID=...
 SENTRY_AUTH_TOKEN=...
 ```
 
@@ -34,7 +31,7 @@ The Vercel project `begifted-native` builds the web app with `npx expo export --
 Set variables in the dashboard (Project → Settings → Environment Variables) or with the CLI from the repo root:
 
 ```bash
-vercel env add EXPO_PUBLIC_FAQ_SHEET_ID production --project begifted-native
+vercel env add EXPO_PUBLIC_SENTRY_DSN production --project begifted-native
 vercel env ls --project begifted-native
 ```
 
@@ -46,11 +43,11 @@ Then redeploy, because the values are read at build time.
 
 ```bash
 eas env:list --environment production
-eas env:create --environment production --name EXPO_PUBLIC_FAQ_SHEET_ID --value "<id>" --visibility plaintext
+eas env:create --environment production --name EXPO_PUBLIC_SENTRY_DSN --value "<dsn>" --visibility plaintext
 eas env:create --environment production --name SENTRY_AUTH_TOKEN --value "<token>" --visibility secret
 ```
 
-Use `plaintext` or `sensitive` for `EXPO_PUBLIC_*` values, since they end up in the app bundle anyway. Use `secret` for `SENTRY_AUTH_TOKEN`. Add each variable to both `preview` and `production`.
+Use `plaintext` or `sensitive` for the DSN, since they end up in the app bundle anyway. Use `secret` for `SENTRY_AUTH_TOKEN`. Add each variable to both `preview` and `production`.
 
 The old `eas secret:*` commands are replaced by `eas env:*`.
 
