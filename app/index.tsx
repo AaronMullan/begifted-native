@@ -29,7 +29,7 @@ import {
   discardLaunchLink,
 } from "../lib/launch-link";
 import { flushPendingSignUpName } from "../lib/signup-name";
-import { creditInvite } from "../lib/pending-invite";
+import { adoptClipboardInvite, creditInvite } from "../lib/pending-invite";
 import { queryKeys } from "../lib/query-keys";
 
 export default function Index() {
@@ -118,6 +118,10 @@ export default function Index() {
       if (!isMounted || hasNavigated.current) return;
 
       if (!seenIntro) {
+        // The first launch is the only time an invite link can be waiting on
+        // the clipboard from the invite page's TestFlight button. The paste
+        // prompt is modal, so it settles before any signup can finish.
+        void adoptClipboardInvite();
         hasNavigated.current = true;
         router.replace("/intro");
         return;
