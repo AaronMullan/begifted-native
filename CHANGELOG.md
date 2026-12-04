@@ -19,6 +19,12 @@ commit. Started 2026-06-13; the prior **Build 45** release (2026-06-12) was
 backfilled retroactively so testers have notes for what they're already
 running. Earlier builds (≤ 44) are not backfilled here.
 
+## 2026-12-04 — OTA (runtime 1.0.6)
+
+### App
+
+- A friend who installs BeGifted from your invite link now counts toward your invites even when they sign in with Apple and hide their email. The invite page's TestFlight button copies the link, and on first open the app asks once to paste it (DEV-618).
+
 ## 2026-11-22 — OTA (runtime 1.0.6)
 
 ### App
