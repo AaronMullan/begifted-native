@@ -30,8 +30,9 @@ const CLIPBOARD_CHECKED_KEY = "begifted-invite-clipboard-checked";
 /**
  * A friend who installs from TestFlight arrives without the invite link, so
  * the invite web page leaves it on the clipboard as a URL on the way out.
- * Read once, on the first launch only: getUrlAsync shows iOS's paste prompt,
- * which must never reach an established user. hasUrlAsync doesn't prompt, so
+ * Read once, on the first launch or by a new account's first credit attempt:
+ * getUrlAsync shows iOS's paste prompt, which must never reach an established
+ * user. hasUrlAsync doesn't prompt, so
  * a clipboard without a URL costs nothing. Tapping Don't Allow Paste leaves
  * the email claim from the invite page as the fallback.
  */
@@ -87,11 +88,15 @@ const NEW_ACCOUNT_MS = 7 * 24 * 60 * 60 * 1000;
  * invite.
  */
 export async function creditInvite(user: User): Promise<void> {
+  const isNewAccount =
+    Date.now() - new Date(user.created_at).getTime() <= NEW_ACCOUNT_MS;
+  // A fresh install's first launch runs the JS embedded in the binary, which
+  // may predate the clipboard read, so the friend can sign up before it ever
+  // runs. A new account gets the one read here instead, before redeeming.
+  if (isNewAccount) await adoptClipboardInvite();
   const result = await flushPendingInvite();
   if (result === "credited" || result === "error") return;
-  if (Date.now() - new Date(user.created_at).getTime() > NEW_ACCOUNT_MS) {
-    return;
-  }
+  if (!isNewAccount) return;
   try {
     await acceptInviteByEmail();
   } catch (err) {

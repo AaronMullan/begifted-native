@@ -1,6 +1,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { inviteCodeFromLink } from "../api/invites";
-import { adoptClipboardInvite, setPendingInviteCode } from "../pending-invite";
+import type { User } from "@supabase/supabase-js";
+import {
+  adoptClipboardInvite,
+  creditInvite,
+  setPendingInviteCode,
+} from "../pending-invite";
 
 jest.mock("@sentry/react-native", () => ({ captureException: jest.fn() }));
 jest.mock("@react-native-async-storage/async-storage", () =>
@@ -8,8 +13,9 @@ jest.mock("@react-native-async-storage/async-storage", () =>
     "@react-native-async-storage/async-storage/jest/async-storage-mock"
   )
 );
+const mockRpc = jest.fn();
 jest.mock("../supabase", () => ({
-  supabase: {},
+  supabase: { rpc: (...args: unknown[]) => mockRpc(...args) },
   supabaseAnonKey: "anon",
   supabaseUrl: "https://example.supabase.co",
 }));
@@ -28,6 +34,8 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   mockHasUrl.mockReset();
   mockGetUrl.mockReset();
+  mockRpc.mockReset();
+  mockRpc.mockResolvedValue({ data: true, error: null });
 });
 
 test("keeps the code from an invite link on the clipboard", async () => {
@@ -88,4 +96,32 @@ test.each([
   ["https://begifted.vercel.app.evil.com/open/invite?code=abc", null],
 ])("inviteCodeFromLink(%j)", (url, expected) => {
   expect(inviteCodeFromLink(url)).toBe(expected);
+});
+
+const DAY = 24 * 60 * 60 * 1000;
+const userCreated = (msAgo: number) =>
+  ({
+    id: "user-1",
+    created_at: new Date(Date.now() - msAgo).toISOString(),
+  }) as User;
+
+test("a new account that missed the first-launch read redeems the clipboard code", async () => {
+  mockHasUrl.mockResolvedValue(true);
+  mockGetUrl.mockResolvedValue(LINK);
+
+  await creditInvite(userCreated(DAY));
+
+  expect(mockRpc).toHaveBeenCalledWith("accept_invite", {
+    invite_code: "abc123",
+  });
+});
+
+test("an established account never reads the clipboard", async () => {
+  mockHasUrl.mockResolvedValue(true);
+  mockGetUrl.mockResolvedValue(LINK);
+
+  await creditInvite(userCreated(30 * DAY));
+
+  expect(mockHasUrl).not.toHaveBeenCalled();
+  expect(mockRpc).not.toHaveBeenCalled();
 });
