@@ -6,13 +6,15 @@ import GradientBackground from "../../components/GradientBackground";
 import { Colors } from "../../lib/colors";
 import { Spacing } from "../../lib/spacing";
 import { Typography } from "../../lib/typography";
-import { claimInvite } from "../../lib/api/invites";
+import { claimInvite, inviteLink } from "../../lib/api/invites";
 
 // The web page behind https://begifted.vercel.app/open/invite?code=… links.
 // With the app installed, iOS opens the app instead and app/+native-intent.tsx
 // keeps the code. A friend without the app installs it from TestFlight, which
-// drops the code, so this page asks for the email they'll sign up with; an
-// account with that email created afterwards is credited to the invite.
+// drops the code, so the TestFlight button copies the invite link for the
+// app's first launch to read, and this page asks for the email they'll sign
+// up with as the fallback; an account with that email created afterwards is
+// credited to the invite.
 // Header and BottomNav hide themselves on this path; its link-preview tags
 // are rendered by components/open/InviteLinkPreview.tsx.
 const TESTFLIGHT_URL = "https://testflight.apple.com/join/2DRWAZgn";
@@ -31,6 +33,35 @@ function go(url: string) {
   (
     globalThis as { location?: { assign: (url: string) => void } }
   ).location?.assign(url);
+}
+
+type WebClipboard = {
+  navigator?: {
+    clipboard?: { write?: (items: unknown[]) => Promise<void> };
+  };
+  ClipboardItem?: new (items: Record<string, Blob>) => unknown;
+};
+
+// Leaves the invite link on the clipboard for the app's first launch to find
+// (lib/pending-invite.ts adoptClipboardInvite). The text/uri-list type makes
+// the iOS pasteboard item a URL, which the app can detect without the paste
+// prompt; plain writeText would not. Must be called inside the tap: Safari
+// refuses clipboard writes outside a user gesture.
+function copyInviteLink(code: string) {
+  const web = globalThis as WebClipboard;
+  const write = web.navigator?.clipboard?.write;
+  if (!write || !web.ClipboardItem) return;
+  const url = inviteLink(code);
+  write
+    .call(web.navigator?.clipboard, [
+      new web.ClipboardItem({
+        "text/uri-list": new Blob([url], { type: "text/uri-list" }),
+        "text/plain": new Blob([url], { type: "text/plain" }),
+      }),
+    ])
+    .catch(() => {
+      // The email claim is the fallback.
+    });
 }
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -53,6 +84,7 @@ export default function OpenInvite() {
       setBlurred(true);
       return;
     }
+    if (code) copyInviteLink(code);
     if (code && trimmed) claimInvite(code, trimmed);
     go(TESTFLIGHT_URL);
   };

@@ -22,6 +22,20 @@ export function inviteLink(code: string): string {
   return `${INVITE_LINK_BASE}?code=${encodeURIComponent(code)}`;
 }
 
+const INVITE_LINK_RE =
+  /^https:\/\/begifted\.vercel\.app\/open\/invite\/?\?(?:[^#]*&)?code=([^&#]+)/;
+
+/** The invite code in one of our invite links, or null for any other URL. */
+export function inviteCodeFromLink(url: string): string | null {
+  const match = INVITE_LINK_RE.exec(url.trim());
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]) || null;
+  } catch {
+    return null;
+  }
+}
+
 /** The caller's sent invites, newest first. */
 export async function fetchSentInvites(userId: string): Promise<Invite[]> {
   const { data, error } = await supabase

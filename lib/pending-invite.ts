@@ -1,7 +1,12 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Sentry from "@sentry/react-native";
 import type { User } from "@supabase/supabase-js";
-import { acceptInvite, acceptInviteByEmail } from "./api/invites";
+import * as Clipboard from "expo-clipboard";
+import {
+  acceptInvite,
+  acceptInviteByEmail,
+  inviteCodeFromLink,
+} from "./api/invites";
 
 const PENDING_KEY = "begifted-pending-invite-code";
 
@@ -17,6 +22,33 @@ export async function setPendingInviteCode(code: string): Promise<void> {
     await AsyncStorage.setItem(PENDING_KEY, code);
   } catch {
     // Best-effort: the signup still works, the invite just isn't credited.
+  }
+}
+
+const CLIPBOARD_CHECKED_KEY = "begifted-invite-clipboard-checked";
+
+/**
+ * A friend who installs from TestFlight arrives without the invite link, so
+ * the invite web page leaves it on the clipboard as a URL on the way out.
+ * Read once, on the first launch or by a new account's first credit attempt:
+ * getUrlAsync shows iOS's paste prompt, which must never reach an established
+ * user. hasUrlAsync doesn't prompt, so
+ * a clipboard without a URL costs nothing. Tapping Don't Allow Paste leaves
+ * the email claim from the invite page as the fallback.
+ */
+export async function adoptClipboardInvite(): Promise<void> {
+  try {
+    if (await AsyncStorage.getItem(CLIPBOARD_CHECKED_KEY)) return;
+    // Marked before reading, so a crash or kill mid-prompt can't re-prompt.
+    await AsyncStorage.setItem(CLIPBOARD_CHECKED_KEY, "true");
+    // A link that opened the app already left its code; it wins.
+    if (await AsyncStorage.getItem(PENDING_KEY)) return;
+    if (!(await Clipboard.hasUrlAsync())) return;
+    const url = await Clipboard.getUrlAsync();
+    const code = url ? inviteCodeFromLink(url) : null;
+    if (code) await setPendingInviteCode(code);
+  } catch {
+    // Best-effort, like the link path: the email claim still applies.
   }
 }
 
@@ -56,11 +88,15 @@ const NEW_ACCOUNT_MS = 7 * 24 * 60 * 60 * 1000;
  * invite.
  */
 export async function creditInvite(user: User): Promise<void> {
+  const isNewAccount =
+    Date.now() - new Date(user.created_at).getTime() <= NEW_ACCOUNT_MS;
+  // A fresh install's first launch runs the JS embedded in the binary, which
+  // may predate the clipboard read, so the friend can sign up before it ever
+  // runs. A new account gets the one read here instead, before redeeming.
+  if (isNewAccount) await adoptClipboardInvite();
   const result = await flushPendingInvite();
   if (result === "credited" || result === "error") return;
-  if (Date.now() - new Date(user.created_at).getTime() > NEW_ACCOUNT_MS) {
-    return;
-  }
+  if (!isNewAccount) return;
   try {
     await acceptInviteByEmail();
   } catch (err) {
