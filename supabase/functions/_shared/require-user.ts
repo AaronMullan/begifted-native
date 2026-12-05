@@ -58,3 +58,32 @@ export async function requireUser(
 
   return { user, errorResponse: null };
 }
+
+// @ts-ignore - Deno environment variables are resolved at runtime
+const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+
+/**
+ * Whether the verified user is an admin. Reads with the service role so the
+ * answer doesn't depend on the caller's RLS view of `profiles`; a missing row
+ * or a failed read counts as not-admin.
+ */
+export async function isAdmin(userId: string): Promise<boolean> {
+  const admin = createClient(supabaseUrl, supabaseServiceKey, {
+    auth: { persistSession: false },
+  });
+  const { data, error } = await admin
+    .from("profiles")
+    .select("is_admin")
+    .eq("id", userId)
+    .maybeSingle();
+  return !error && data?.is_admin === true;
+}
+
+export function forbiddenResponse(
+  corsHeaders: Record<string, string>
+): Response {
+  return new Response(JSON.stringify({ error: "Forbidden" }), {
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    status: 403,
+  });
+}

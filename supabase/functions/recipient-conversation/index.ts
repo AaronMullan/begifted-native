@@ -20,7 +20,11 @@ import {
   internalErrorResponse,
   safetyDeclinedResponse,
 } from "../_shared/error-response.ts";
-import { requireUser } from "../_shared/require-user.ts";
+import {
+  forbiddenResponse,
+  isAdmin,
+  requireUser,
+} from "../_shared/require-user.ts";
 import {
   callAI,
   getApiKey,
@@ -197,6 +201,20 @@ serve(async (req) => {
     } = requestBody;
     if (Array.isArray(messages)) conversation = messages;
     caller = { userId: user.id, action, conversationType };
+
+    // Prompt, rule and model overrides are Playground tools: they would
+    // otherwise let any signed-in account run arbitrary prompts on our
+    // provider keys.
+    const usesPlaygroundFields = [
+      customSystemPrompt,
+      customIntakeRules,
+      customExtractionPrompt,
+      overrideProvider,
+      overrideModel,
+    ].some((v) => v != null);
+    if (usesPlaygroundFields && !(await isAdmin(user.id))) {
+      return forbiddenResponse(corsHeaders);
+    }
 
     const aiOverride: AIOverride = {
       provider: overrideProvider,
