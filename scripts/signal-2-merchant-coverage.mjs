@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Signal 2 from docs/agentic-commerce-readiness.md: what fraction of our
+// Signal 2 from docs/archive/agentic-commerce-readiness.md: what fraction of our
 // outbound clicks land on a merchant an agent could buy from?
 //
 // Shopify turned agent access on by default for eligible stores, so a

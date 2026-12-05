@@ -2,8 +2,7 @@
  * In-app Help & FAQ copy.
  *
  * Source of truth: Caspian's approved "BeGifted In-App FAQ" copydeck
- * (first pass approved by Matt on 2026-06-10). Loaded as the built-in
- * fallback used by `lib/faq-sheet.ts` when EXPO_PUBLIC_FAQ_SHEET_ID is unset.
+ * (first pass approved by Matt on 2026-06-10). Rendered by `app/faq.tsx`.
  *
  * Gating (DEV-153): five copydeck entries are intentionally held back because
  * they describe features that are not live in the beta yet. Their full approved
