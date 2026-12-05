@@ -8,7 +8,11 @@ import {
   internalErrorResponse,
   safetyDeclinedResponse,
 } from "../_shared/error-response.ts";
-import { requireUser } from "../_shared/require-user.ts";
+import {
+  forbiddenResponse,
+  isAdmin,
+  requireUser,
+} from "../_shared/require-user.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -71,11 +75,22 @@ serve(async (req) => {
   }
 
   try {
-    const { errorResponse } = await requireUser(req, corsHeaders);
+    const { user, errorResponse } = await requireUser(req, corsHeaders);
     if (errorResponse) return errorResponse;
 
     const { text, customSystemPrompt, overrideProvider, overrideModel } =
       (await req.json()) as ExtractUserPreferencesRequest;
+
+    // Prompt and model overrides are Playground tools: they would otherwise let
+    // any signed-in account run arbitrary prompts on our provider keys.
+    const usesPlaygroundFields = [
+      customSystemPrompt,
+      overrideProvider,
+      overrideModel,
+    ].some((v) => v != null);
+    if (usesPlaygroundFields && !(await isAdmin(user.id))) {
+      return forbiddenResponse(corsHeaders);
+    }
 
     if (!text || typeof text !== "string") {
       return new Response(
