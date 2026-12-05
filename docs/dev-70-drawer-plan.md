@@ -142,7 +142,7 @@ Notification suppression works automatically: the cron in the sibling
 ## Open questions
 
 - **Design parity.** No Figma linked on the ticket. Default: style off existing
-  card patterns + skim `BeGifted_mobile design refinements_050126.pdf`. Replace
+  card patterns + skim `design-source/BeGifted_mobile design refinements_050126.pdf`. Replace
   if a real mock surfaces.
 - **Reorder / hierarchy.** Ticket lists actions in a specific order; "I chose
   this gift" is row 2 — leaving that order intact. Confirm if you want positive

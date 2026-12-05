@@ -71,3 +71,6 @@ supabase/.temp/
 # Supabase deploys don't consume them, so they'd sit untracked forever
 deno.lock
 supabase/functions/deno.lock
+
+# Design source files (DEV-635): kept locally, not committed, because the repo is public.
+/design-source/
