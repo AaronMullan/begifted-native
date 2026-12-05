@@ -98,6 +98,13 @@ export default function PrimaryGiftCard({
 
   const cardRef = useRef<View>(null);
   const reportedLayout = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   // Reset the image lifecycle when the card is reused for a different
   // suggestion. Done during render (not an effect) via stored previous values;
@@ -183,6 +190,13 @@ export default function PrimaryGiftCard({
       // Ask before swapping: removing the card mid-tap reads as the app
       // deleting the gift, and a snackbar alone is easy to miss.
       if (verdict) {
+        // The card can collapse during the check, taking its dialog with it.
+        // Then there is no one to ask, so swap and say why.
+        if (!mounted.current) {
+          giftStock.retire(suggestion, occasionId);
+          showSnackbar("That one has sold out. We're finding another.");
+          return;
+        }
         setUnavailable(verdict);
         return;
       }
