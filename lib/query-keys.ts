@@ -46,7 +46,6 @@ export const queryKeys = {
   userPreferences: (userId: string) => ["userPreferences", userId] as const,
 
   // FAQ (from Google Sheet or fallback)
-  faqs: () => ["faqs"] as const,
 
   // Admin — Prompt Playground
   promptTestRuns: (userId: string, promptKey?: string) =>

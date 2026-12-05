@@ -127,7 +127,7 @@ supabase/
   migrations/        SQL migrations, auto-applied on merge
   safety-evals/      LLM-judged safety eval harness
 scripts/             Migration applier, OTA preflight, maintenance scripts
-docs/                Design system, audits, implementation plans
+docs/                Current reference docs; past plans and audits in docs/archive/
 changelog.d/         Per-ticket release-note fragments
 .github/workflows/   CI, migrations, edge-function deploys, safety evals
 ```
