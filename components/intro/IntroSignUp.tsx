@@ -27,6 +27,8 @@ import {
   markPendingSignUpName,
 } from "@/lib/signup-name";
 import { StateCopy } from "../../lib/state-copy";
+import { nameColumns } from "../../lib/name-parts";
+import type { NameParts } from "../../lib/name-parts";
 
 type IntroSignUpProps = {
   onSignedUp: () => Promise<void> | void;
@@ -45,7 +47,7 @@ async function signupsDisabledMessage(): Promise<string | null> {
 }
 
 async function performSignUp(
-  name: string,
+  name: NameParts,
   email: string,
   password: string
 ): Promise<SignUpResult> {
@@ -56,11 +58,11 @@ async function performSignUp(
     email,
     password,
     options: {
-      // The on_auth_user_created trigger copies full_name out of this metadata
+      // The on_auth_user_created trigger copies the name out of this metadata
       // as it inserts the profile row, which is the only path that works while
       // email confirmation is pending: there is no session yet, so a client
       // write would be RLS-filtered to zero rows and still report success.
-      data: { full_name: name },
+      data: nameColumns(name),
       // On web the verification link keeps the default Site URL redirect; on
       // native it must deep-link back into the app (see app/auth/callback.tsx).
       ...(Platform.OS === "web"
@@ -89,15 +91,17 @@ export default function IntroSignUp({
 }: IntroSignUpProps) {
   const insets = useSafeAreaInsets();
 
-  const [name, setName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [acceptedLegal, setAcceptedLegal] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const name: NameParts = { first: firstName.trim(), last: lastName.trim() };
   const canSubmit =
-    name.trim().length > 0 &&
+    name.first.length > 0 &&
     email.trim().length > 0 &&
     password.length >= 6 &&
     acceptedLegal &&
@@ -109,7 +113,7 @@ export default function IntroSignUp({
 
     try {
       const trimmedEmail = email.trim();
-      const result = await performSignUp(name.trim(), trimmedEmail, password);
+      const result = await performSignUp(name, trimmedEmail, password);
 
       if ("error" in result) {
         setError(result.error);
@@ -119,7 +123,7 @@ export default function IntroSignUp({
         // No session yet, so the acceptance can't be recorded until the user
         // verifies and signs in; flushed by app/index.tsx on first load.
         await markPendingLegalAcceptance();
-        await markPendingSignUpName(trimmedEmail, name.trim());
+        await markPendingSignUpName(trimmedEmail, name);
         await onNeedsVerification(trimmedEmail);
         return;
       }
@@ -162,18 +166,39 @@ export default function IntroSignUp({
         <View style={styles.field}>
           <TextInput
             mode="outlined"
-            value={name}
-            onChangeText={setName}
+            value={firstName}
+            onChangeText={setFirstName}
             autoCapitalize="words"
-            autoComplete="name"
-            textContentType="name"
+            autoComplete="name-given"
+            textContentType="givenName"
             style={styles.input}
             outlineColor={Colors.brand.mediumTeal}
             activeOutlineColor={Colors.brand.darkTeal}
             outlineStyle={styles.inputOutline}
             disabled={submitting}
           />
-          <Text style={[Typography.fieldLabel, styles.fieldLabel]}>Name</Text>
+          <Text style={[Typography.fieldLabel, styles.fieldLabel]}>
+            First name
+          </Text>
+        </View>
+
+        <View style={styles.field}>
+          <TextInput
+            mode="outlined"
+            value={lastName}
+            onChangeText={setLastName}
+            autoCapitalize="words"
+            autoComplete="name-family"
+            textContentType="familyName"
+            style={styles.input}
+            outlineColor={Colors.brand.mediumTeal}
+            activeOutlineColor={Colors.brand.darkTeal}
+            outlineStyle={styles.inputOutline}
+            disabled={submitting}
+          />
+          <Text style={[Typography.fieldLabel, styles.fieldLabel]}>
+            Last name
+          </Text>
         </View>
 
         <View style={styles.field}>

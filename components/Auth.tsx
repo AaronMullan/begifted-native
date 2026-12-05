@@ -31,6 +31,8 @@ import {
   confirmSignUpNameSaved,
   markPendingSignUpName,
 } from "@/lib/signup-name";
+import { nameColumns } from "@/lib/name-parts";
+import type { NameParts } from "@/lib/name-parts";
 import { StateCopy } from "../lib/state-copy";
 
 type FormData = {
@@ -52,7 +54,8 @@ export default function Auth() {
   const [message, setMessage] = useState("");
   const [isSignUp, setIsSignUp] = useState(false);
   const [acceptedLegal, setAcceptedLegal] = useState(false);
-  const [name, setName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
 
   const {
     control,
@@ -111,17 +114,17 @@ export default function Auth() {
       // If config fetch fails, allow signup to proceed
     }
 
-    const trimmedName = name.trim();
+    const name: NameParts = { first: firstName.trim(), last: lastName.trim() };
     const { data: signUpData, error } = await supabase.auth.signUp({
       email: data.email,
       password: data.password,
       options: {
-        // The on_auth_user_created trigger copies full_name out of this
+        // The on_auth_user_created trigger copies the name out of this
         // metadata as it inserts the profile row, which is the only path that
         // works while email confirmation is pending: there is no session yet,
         // so a client write would be RLS-filtered to zero rows and still
         // report success.
-        data: { full_name: trimmedName },
+        data: nameColumns(name),
         // On web the verification link keeps the default Site URL redirect; on
         // native it must deep-link back into the app (see app/auth/callback.tsx).
         ...(Platform.OS === "web"
@@ -138,12 +141,13 @@ export default function Auth() {
       );
     } else if (signUpData.session) {
       if (signUpData.user) {
-        await confirmSignUpNameSaved(signUpData.user.id, trimmedName);
+        await confirmSignUpNameSaved(signUpData.user.id, name);
       }
       // Fire-and-forget: recording must not delay the signed-in transition,
       // and failures are Sentry-reported inside the helper.
       void recordLegalAcceptance("signup_checkbox");
-      setName("");
+      setFirstName("");
+      setLastName("");
       reset();
     } else {
       // No session yet, so the acceptance can't be recorded until the user
@@ -151,7 +155,7 @@ export default function Auth() {
       // off to the dedicated verify-email screen rather than leaving the user
       // on the sign-up form with only an inline message (DEV-420).
       await markPendingLegalAcceptance();
-      await markPendingSignUpName(data.email.trim(), trimmedName);
+      await markPendingSignUpName(data.email.trim(), name);
       setLoading(false);
       // replace (not push) so a hardware-back press can't return the user to
       // the populated sign-up form — the stranding this fix removes (DEV-420).
@@ -228,23 +232,42 @@ export default function Auth() {
           </Text>
 
           {isSignUp && (
-            <View style={styles.verticallySpaced}>
-              <TextInput
-                mode="outlined"
-                value={name}
-                onChangeText={setName}
-                autoCapitalize="words"
-                autoComplete="name"
-                textContentType="name"
-                outlineColor={Colors.brand.mediumTeal}
-                activeOutlineColor={Colors.brand.darkTeal}
-                outlineStyle={styles.inputOutline}
-                style={styles.input}
-              />
-              <Text style={[Typography.fieldLabel, styles.fieldLabel]}>
-                Name
-              </Text>
-            </View>
+            <>
+              <View style={styles.verticallySpaced}>
+                <TextInput
+                  mode="outlined"
+                  value={firstName}
+                  onChangeText={setFirstName}
+                  autoCapitalize="words"
+                  autoComplete="name-given"
+                  textContentType="givenName"
+                  outlineColor={Colors.brand.mediumTeal}
+                  activeOutlineColor={Colors.brand.darkTeal}
+                  outlineStyle={styles.inputOutline}
+                  style={styles.input}
+                />
+                <Text style={[Typography.fieldLabel, styles.fieldLabel]}>
+                  First name
+                </Text>
+              </View>
+              <View style={styles.verticallySpaced}>
+                <TextInput
+                  mode="outlined"
+                  value={lastName}
+                  onChangeText={setLastName}
+                  autoCapitalize="words"
+                  autoComplete="name-family"
+                  textContentType="familyName"
+                  outlineColor={Colors.brand.mediumTeal}
+                  activeOutlineColor={Colors.brand.darkTeal}
+                  outlineStyle={styles.inputOutline}
+                  style={styles.input}
+                />
+                <Text style={[Typography.fieldLabel, styles.fieldLabel]}>
+                  Last name
+                </Text>
+              </View>
+            </>
           )}
 
           {/* Email Field */}
@@ -356,7 +379,7 @@ export default function Auth() {
               label={isSignUp ? "Create Account" : "Sign In"}
               state={loading ? "loading" : "idle"}
               disabled={
-                isSignUp && (!acceptedLegal || name.trim().length === 0)
+                isSignUp && (!acceptedLegal || firstName.trim().length === 0)
               }
               onPress={handleSubmit(isSignUp ? handleSignUp : handleSignIn)}
             />

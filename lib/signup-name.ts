@@ -2,15 +2,28 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Sentry from "@sentry/react-native";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
+import { nameColumns, splitFullName } from "./name-parts";
+import type { NameParts } from "./name-parts";
 
 const PENDING_KEY = "begifted-pending-signup-name";
 
-type PendingSignUpName = { email: string; name: string };
+// `name` is the single-string shape stored by app versions from before the
+// split; a marker in that shape can still be waiting on a device.
+type PendingSignUpName =
+  | { email: string; first: string; last: string }
+  | { email: string; name: string };
+
+function pendingParts(pending: PendingSignUpName): NameParts {
+  return "name" in pending
+    ? splitFullName(pending.name)
+    : { first: pending.first, last: pending.last };
+}
 
 /**
- * The name typed at signup reaches `profiles.full_name` through auth metadata:
- * `signUp({ options: { data: { full_name } } })` stores it on the auth user and
- * the `on_auth_user_created` trigger copies it into the profile row it inserts.
+ * The name typed at signup reaches `profiles` through auth metadata:
+ * `signUp({ options: { data: { first_name, last_name } } })` stores it on the
+ * auth user and the `on_auth_user_created` trigger copies it into the profile
+ * row it inserts.
  * That is the only path that works while email confirmation is pending — there
  * is no session then, so a client write is RLS-filtered to zero rows and still
  * reports success.
@@ -23,23 +36,30 @@ type PendingSignUpName = { email: string; name: string };
  */
 export async function confirmSignUpNameSaved(
   userId: string,
-  name: string
+  name: NameParts
 ): Promise<void> {
   try {
+    const columns = nameColumns(name);
     const { data, error } = await supabase
       .from("profiles")
-      .select("full_name")
+      .select("first_name, last_name")
       .eq("id", userId)
       .maybeSingle();
     if (error) throw error;
-    if (data?.full_name === name) return;
+    if (
+      data &&
+      (data.first_name ?? null) === columns.first_name &&
+      (data.last_name ?? null) === columns.last_name
+    ) {
+      return;
+    }
 
     // .select().single() turns an RLS-filtered no-op into an error, which a
     // bare write would not surface.
     const { error: repairError } = await supabase
       .from("profiles")
-      .upsert({ id: userId, full_name: name }, { onConflict: "id" })
-      .select("full_name")
+      .upsert({ id: userId, ...columns }, { onConflict: "id" })
+      .select("first_name")
       .single();
     if (repairError) throw repairError;
   } catch (err) {
@@ -58,10 +78,14 @@ export async function confirmSignUpNameSaved(
  */
 export async function markPendingSignUpName(
   email: string,
-  name: string
+  name: NameParts
 ): Promise<void> {
   try {
-    const pending: PendingSignUpName = { email: email.toLowerCase(), name };
+    const pending: PendingSignUpName = {
+      email: email.toLowerCase(),
+      first: name.first,
+      last: name.last,
+    };
     await AsyncStorage.setItem(PENDING_KEY, JSON.stringify(pending));
   } catch {
     // Best-effort: worst case the user sets their name in Settings.
@@ -69,35 +93,41 @@ export async function markPendingSignUpName(
 }
 
 /**
- * Writes `name` to `profiles.full_name` only when the profile has none, so an
- * existing account's name is never replaced. Resolves true when it wrote.
- * Throws on failure; callers decide whether that is reportable or retryable.
+ * Writes `name` only when the profile has no first name, so a name the account
+ * already has in parts is never replaced. A `full_name` without parts can be
+ * replaced: the signup trigger leaves Google's combined token name that way so
+ * the provider's own given/family names land here. Resolves true when it
+ * wrote. Throws on failure; callers decide whether that is reportable or
+ * retryable.
  */
 export async function fillProfileNameIfMissing(
   userId: string,
-  name: string
+  name: NameParts
 ): Promise<boolean> {
+  const columns = nameColumns(name);
+  if (!columns.full_name) return false;
+
   const { data, error } = await supabase
     .from("profiles")
-    .select("full_name")
+    .select("first_name")
     .eq("id", userId)
     .maybeSingle();
   if (error) throw error;
-  if (data?.full_name) return false;
+  if (data?.first_name) return false;
 
   // .select().single() turns an RLS-filtered no-op into an error, which a bare
   // write would not surface.
   const { error: writeError } = await supabase
     .from("profiles")
-    .upsert({ id: userId, full_name: name }, { onConflict: "id" })
-    .select("full_name")
+    .upsert({ id: userId, ...columns }, { onConflict: "id" })
+    .select("first_name")
     .single();
   if (writeError) throw writeError;
   return true;
 }
 
 /**
- * Fills `profiles.full_name` only when it is still NULL, so a repeat signup
+ * Fills the profile's name only when it has none, so a repeat signup
  * never overwrites a name the account already has. Only the account the name
  * was typed for gets it; a marker for another email is left for that account.
  * Resolves true when it wrote a name, so the caller can drop the cached
@@ -111,7 +141,10 @@ export async function flushPendingSignUpName(user: User): Promise<boolean> {
     const pending = JSON.parse(raw) as PendingSignUpName;
     if (pending.email !== user.email?.toLowerCase()) return false;
 
-    const wrote = await fillProfileNameIfMissing(user.id, pending.name);
+    const wrote = await fillProfileNameIfMissing(
+      user.id,
+      pendingParts(pending)
+    );
     await AsyncStorage.removeItem(PENDING_KEY);
     return wrote;
   } catch (err) {
