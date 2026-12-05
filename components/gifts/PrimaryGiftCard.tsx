@@ -7,7 +7,7 @@ import {
   type ImageLoadEventData,
   type NativeSyntheticEvent,
 } from "react-native";
-import { Button, Text } from "react-native-paper";
+import { Button, Dialog, Portal, Text } from "react-native-paper";
 import { Colors } from "../../lib/colors";
 import { Typography, FontFamily, Radii } from "../../lib/typography";
 import { logGiftImageOutcome } from "../../lib/gift-image-telemetry";
@@ -16,6 +16,7 @@ import { useCheckGiftStock } from "../../hooks/use-check-gift-stock";
 import { showSnackbar } from "../GlobalSnackbar";
 import { useOpenLinkWithFallback } from "../../hooks/use-open-link-with-fallback";
 import LinkFallbackSnackbar from "../LinkFallbackSnackbar";
+import type { GiftUnavailableVerdict } from "../../lib/api";
 import type { GiftSuggestion } from "../../types/recipient";
 import GiftCardActionButton from "./GiftCardActionButton";
 import GiftCardExpandButton from "./GiftCardExpandButton";
@@ -51,6 +52,16 @@ const MIN_IMAGE_SIZE = 64;
 const toSecureImageUrl = (url: string) =>
   url.startsWith("http://") ? `https://${url.slice("http://".length)}` : url;
 
+// "uncommongoods.com", so the dialog can say where the gift sold out. Falls
+// back to a generic phrase for a link that won't parse.
+const storeName = (link: string | null | undefined) => {
+  try {
+    return link ? new URL(link).hostname.replace(/^www\./, "") : null;
+  } catch {
+    return null;
+  }
+};
+
 const formatPrice = (price: number) =>
   new Intl.NumberFormat("en-US", {
     style: "currency",
@@ -79,11 +90,21 @@ export default function PrimaryGiftCard({
   const { open, failedUrl, copyFailedLink, dismiss } =
     useOpenLinkWithFallback();
   const logClick = useLogOutboundClick();
-  const checkGiftStock = useCheckGiftStock();
+  const giftStock = useCheckGiftStock();
   const [checkingStock, setCheckingStock] = useState(false);
+  const [unavailable, setUnavailable] = useState<GiftUnavailableVerdict | null>(
+    null
+  );
 
   const cardRef = useRef<View>(null);
   const reportedLayout = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   // Reset the image lifecycle when the card is reused for a different
   // suggestion. Done during render (not an effect) via stored previous values;
@@ -149,17 +170,8 @@ export default function PrimaryGiftCard({
     onExpandLayout?.(cardRef.current);
   };
 
-  const handleViewProduct = async () => {
-    if (!suggestion.link || checkingStock) return;
-    if (checkStockOnOpen) {
-      setCheckingStock(true);
-      const soldOut = await checkGiftStock(suggestion, occasionId);
-      setCheckingStock(false);
-      if (soldOut) {
-        showSnackbar("That one has sold out. We're finding another.");
-        return;
-      }
-    }
+  const openProduct = async () => {
+    if (!suggestion.link) return;
     logClick.mutate({
       recipientId: suggestion.recipient_id,
       giftSuggestionId: suggestion.id,
@@ -168,6 +180,42 @@ export default function PrimaryGiftCard({
     });
     await open(suggestion.link);
   };
+
+  const handleViewProduct = async () => {
+    if (!suggestion.link || checkingStock) return;
+    if (checkStockOnOpen) {
+      setCheckingStock(true);
+      const verdict = await giftStock.check(suggestion);
+      setCheckingStock(false);
+      // Ask before swapping: removing the card mid-tap reads as the app
+      // deleting the gift, and a snackbar alone is easy to miss.
+      if (verdict) {
+        // The card can collapse during the check, taking its dialog with it.
+        // Then there is no one to ask, so swap and say why.
+        if (!mounted.current) {
+          giftStock.retire(suggestion, occasionId);
+          showSnackbar("That one has sold out. We're finding another.");
+          return;
+        }
+        setUnavailable(verdict);
+        return;
+      }
+    }
+    await openProduct();
+  };
+
+  const handleFindAnother = () => {
+    setUnavailable(null);
+    giftStock.retire(suggestion, occasionId);
+    showSnackbar("Finding another gift.");
+  };
+
+  const handleOpenAnyway = async () => {
+    setUnavailable(null);
+    await openProduct();
+  };
+
+  const store = storeName(suggestion.link);
 
   const shownPrice = priceState(suggestion);
 
@@ -244,6 +292,32 @@ export default function PrimaryGiftCard({
         </View>
       </View>
 
+      <Portal>
+        <Dialog
+          visible={unavailable !== null}
+          onDismiss={() => setUnavailable(null)}
+          style={styles.dialog}
+        >
+          <Dialog.Title>
+            {unavailable === "gone" ? "No longer listed" : "Sold out"}
+          </Dialog.Title>
+          <Dialog.Content>
+            <Text variant="bodyMedium">
+              {unavailable === "gone"
+                ? `${suggestion.title} is no longer on ${store ?? "the store's site"}.`
+                : `${suggestion.title} has sold out at ${store ?? "the store"}.`}{" "}
+              We can find another gift in its place.
+            </Text>
+          </Dialog.Content>
+          <Dialog.Actions>
+            {unavailable === "sold_out" && (
+              <Button onPress={handleOpenAnyway}>Open anyway</Button>
+            )}
+            <Button onPress={handleFindAnother}>Find another</Button>
+          </Dialog.Actions>
+        </Dialog>
+      </Portal>
+
       <LinkFallbackSnackbar
         visible={failedUrl !== null}
         message="We couldn't open this product page. Try copying the link instead."
@@ -255,6 +329,9 @@ export default function PrimaryGiftCard({
 }
 
 const styles = StyleSheet.create({
+  dialog: {
+    borderRadius: 16,
+  },
   card: {
     backgroundColor: Colors.white,
     borderRadius: Radii.md,

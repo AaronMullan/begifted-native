@@ -360,14 +360,16 @@ const BEGIFTED_BACKEND_URL = "https://be-gifted.vercel.app";
 // link opens unchecked.
 const GIFT_LINK_CHECK_TIMEOUT_MS = 6_000;
 
+export type GiftUnavailableVerdict = "sold_out" | "gone";
+
 async function fetchGiftLinkVerdict(
   suggestionId: string,
   signal: AbortSignal
-): Promise<boolean> {
+): Promise<GiftUnavailableVerdict | null> {
   const {
     data: { session },
   } = await supabase.auth.getSession();
-  if (!session || signal.aborted) return false;
+  if (!session || signal.aborted) return null;
 
   const res = await fetch(`${BEGIFTED_BACKEND_URL}/api/check-gift-link`, {
     method: "POST",
@@ -378,32 +380,32 @@ async function fetchGiftLinkVerdict(
     body: JSON.stringify({ suggestionId }),
     signal,
   });
-  if (!res.ok) return false;
+  if (!res.ok) return null;
   const body: unknown = await res.json();
   const verdict =
     typeof body === "object" && body !== null
       ? (body as { verdict?: unknown }).verdict
       : null;
-  return verdict === "sold_out" || verdict === "gone";
+  return verdict === "sold_out" || verdict === "gone" ? verdict : null;
 }
 
 /**
  * Ask the backend to re-read a gift's product page as the user taps through.
- * Resolves `true` only when the page says the gift is sold out or gone. Every
- * failure, and anything slower than the timeout, resolves `false`, so a slow
+ * Resolves the verdict only when the page says the gift is sold out or gone.
+ * Every failure, and anything slower than the timeout, resolves `null`, so a slow
  * or broken check can never stop the link from opening. The timeout races the
  * whole call: `getSession` can block on a token refresh before the fetch
  * starts.
  */
 export async function checkGiftLinkOnTap(
   suggestionId: string
-): Promise<boolean> {
+): Promise<GiftUnavailableVerdict | null> {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<boolean>((resolve) => {
+  const timeout = new Promise<null>((resolve) => {
     timer = setTimeout(() => {
       controller.abort();
-      resolve(false);
+      resolve(null);
     }, GIFT_LINK_CHECK_TIMEOUT_MS);
   });
   try {
@@ -413,7 +415,7 @@ export async function checkGiftLinkOnTap(
     ]);
   } catch (err) {
     console.warn("[gift-link-check] failed (opening anyway):", err);
-    return false;
+    return null;
   } finally {
     clearTimeout(timer);
   }
