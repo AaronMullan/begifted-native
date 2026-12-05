@@ -34,21 +34,35 @@ beforeEach(async () => {
 });
 
 test("fills a NULL name for the account it was typed for", async () => {
-  await markPendingSignUpName("Maya@Example.com", "Maya");
-  mockMaybeSingle.mockResolvedValue({ data: { full_name: null }, error: null });
+  await markPendingSignUpName("Maya@Example.com", {
+    first: "Mary Ann",
+    last: "Smith",
+  });
+  mockMaybeSingle.mockResolvedValue({
+    data: { first_name: null },
+    error: null,
+  });
 
   expect(await flushPendingSignUpName(user)).toBe(true);
   expect(mockUpsert).toHaveBeenCalledWith(
-    { id: "user-1", full_name: "Maya" },
+    {
+      id: "user-1",
+      first_name: "Mary Ann",
+      last_name: "Smith",
+      full_name: "Mary Ann Smith",
+    },
     { onConflict: "id" }
   );
   expect(await AsyncStorage.getAllKeys()).toEqual([]);
 });
 
 test("never overwrites an existing name", async () => {
-  await markPendingSignUpName("maya@example.com", "Someone Else");
+  await markPendingSignUpName("maya@example.com", {
+    first: "Someone",
+    last: "Else",
+  });
   mockMaybeSingle.mockResolvedValue({
-    data: { full_name: "Maya" },
+    data: { first_name: "Maya" },
     error: null,
   });
 
@@ -58,7 +72,10 @@ test("never overwrites an existing name", async () => {
 });
 
 test("leaves a marker for a different account untouched", async () => {
-  await markPendingSignUpName("other@example.com", "Other");
+  await markPendingSignUpName("other@example.com", {
+    first: "Other",
+    last: "",
+  });
 
   await flushPendingSignUpName(user);
 
@@ -67,11 +84,47 @@ test("leaves a marker for a different account untouched", async () => {
 });
 
 test("keeps the marker when the read fails, for a retry", async () => {
-  await markPendingSignUpName("maya@example.com", "Maya");
+  await markPendingSignUpName("maya@example.com", { first: "Maya", last: "" });
   mockMaybeSingle.mockResolvedValue({ data: null, error: new Error("boom") });
 
   await flushPendingSignUpName(user);
 
   expect(mockUpsert).not.toHaveBeenCalled();
   expect(await AsyncStorage.getAllKeys()).toHaveLength(1);
+});
+
+test("splits a marker stored as one string by an older app version", async () => {
+  await AsyncStorage.setItem(
+    "begifted-pending-signup-name",
+    JSON.stringify({ email: "maya@example.com", name: "Maya  Lin Jones" })
+  );
+  mockMaybeSingle.mockResolvedValue({
+    data: { first_name: null },
+    error: null,
+  });
+
+  expect(await flushPendingSignUpName(user)).toBe(true);
+  expect(mockUpsert).toHaveBeenCalledWith(
+    {
+      id: "user-1",
+      first_name: "Maya",
+      last_name: "Lin Jones",
+      full_name: "Maya Lin Jones",
+    },
+    { onConflict: "id" }
+  );
+});
+
+test("never overwrites a profile that has only a last name", async () => {
+  await markPendingSignUpName("maya@example.com", {
+    first: "Someone",
+    last: "Else",
+  });
+  mockMaybeSingle.mockResolvedValue({
+    data: { first_name: null, last_name: "Lin" },
+    error: null,
+  });
+
+  expect(await flushPendingSignUpName(user)).toBe(false);
+  expect(mockUpsert).not.toHaveBeenCalled();
 });

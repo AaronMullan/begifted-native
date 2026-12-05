@@ -50,6 +50,7 @@ import { Spacing } from "../../../lib/spacing";
 import GradientBackground from "../../../components/GradientBackground";
 import StateMessage from "../../../components/StateMessage";
 import { StateCopy } from "../../../lib/state-copy";
+import { joinName, nameColumns, splitFullName } from "../../../lib/name-parts";
 
 const MIN_PASSWORD_LENGTH = 6;
 
@@ -78,14 +79,17 @@ export default function ProfileSettings() {
   const loading = authLoading;
 
   // Form fields
-  const [fullName, setFullName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const displayName = joinName({ first: firstName, last: lastName });
   const [city, setCity] = useState("");
   const [state, setState] = useState("");
   const [birthday, setBirthday] = useState("");
 
   // Original values, used to detect which fields changed on blur.
   const [originalValues, setOriginalValues] = useState({
-    fullName: "",
+    firstName: "",
+    lastName: "",
     city: "",
     state: "",
     birthday: "",
@@ -207,17 +211,27 @@ export default function ProfileSettings() {
   if (profile !== prevProfile) {
     setPrevProfile(profile);
     if (profile) {
-      const fetchedFullName = profile.full_name || "";
+      // A profile can hold full_name without parts (Google's combined token
+      // name before the app writes the provider's own); show it split.
+      const fetchedName =
+        profile.first_name || profile.last_name
+          ? {
+              first: profile.first_name ?? "",
+              last: profile.last_name ?? "",
+            }
+          : splitFullName(profile.full_name ?? "");
       const fetchedCity = profile.billing_address_city || "";
       const fetchedState = profile.billing_address_state || "";
       const fetchedBirthday = formatBirthdayDisplay(profile.birthday);
 
-      setFullName(fetchedFullName);
+      setFirstName(fetchedName.first);
+      setLastName(fetchedName.last);
       setCity(fetchedCity);
       setState(fetchedState);
       setBirthday(fetchedBirthday);
       setOriginalValues({
-        fullName: fetchedFullName,
+        firstName: fetchedName.first,
+        lastName: fetchedName.last,
         city: fetchedCity,
         state: fetchedState,
         birthday: fetchedBirthday,
@@ -234,12 +248,15 @@ export default function ProfileSettings() {
   async function persistOnBlur(overrides?: { state?: string }) {
     if (!user) return;
 
-    const trimmedFullName = fullName.trim();
+    const trimmedFirstName = firstName.trim();
+    const trimmedLastName = lastName.trim();
     const trimmedCity = city.trim();
     const trimmedState = (overrides?.state ?? state).trim();
     const trimmedBirthday = birthday.trim();
 
-    const nameChanged = trimmedFullName !== originalValues.fullName;
+    const nameChanged =
+      trimmedFirstName !== originalValues.firstName ||
+      trimmedLastName !== originalValues.lastName;
     const locationChanged =
       trimmedCity !== originalValues.city ||
       trimmedState !== originalValues.state;
@@ -252,7 +269,11 @@ export default function ProfileSettings() {
       await updateProfile.mutateAsync({
         userId: user.id,
         data: {
-          full_name: trimmedFullName || null,
+          // Only when edited: a profile holding full_name without parts shows
+          // it split for display, and saving that split would replace the
+          // provider's own given/family names before the app can write them.
+          ...(nameChanged &&
+            nameColumns({ first: trimmedFirstName, last: trimmedLastName })),
           ...(locationChanged && {
             billing_address_city: trimmedCity || null,
             billing_address_state: trimmedState || null,
@@ -269,7 +290,8 @@ export default function ProfileSettings() {
       });
 
       setOriginalValues({
-        fullName: trimmedFullName,
+        firstName: trimmedFirstName,
+        lastName: trimmedLastName,
         city: trimmedCity,
         state: trimmedState,
         birthday: trimmedBirthday,
@@ -347,7 +369,7 @@ export default function ProfileSettings() {
   }
 
   // The form must not open over a profile it never received: blank fields read
-  // as an empty profile, and saving any field sends `full_name` with them,
+  // as an empty profile, and saving any field sends the name with them,
   // overwriting the real name with null.
   if (profile === undefined) {
     return (
@@ -426,11 +448,14 @@ export default function ProfileSettings() {
                   style={styles.photoTarget}
                 >
                   <Avatar
-                    name={fullName}
+                    name={displayName}
                     size={96}
                     context="header"
                     photoUrl={profile?.avatar_url}
-                    initials={deriveUserInitials(fullName, user?.email ?? "")}
+                    initials={deriveUserInitials(
+                      displayName,
+                      user?.email ?? ""
+                    )}
                   />
                   {uploadingPhoto ? (
                     <View style={[styles.photo, styles.photoOverlay]}>
@@ -465,16 +490,30 @@ export default function ProfileSettings() {
                   Changes save automatically.
                 </Text>
 
-                {/* Full Name */}
                 <View style={styles.fieldContainer}>
                   <TextInput
                     mode="outlined"
-                    label="Full Name"
-                    value={fullName}
-                    onChangeText={setFullName}
+                    label="First Name"
+                    value={firstName}
+                    onChangeText={setFirstName}
                     onBlur={() => persistOnBlur()}
-                    placeholder="Enter your full name"
+                    placeholder="Enter your first name"
                     autoCapitalize="words"
+                    textContentType="givenName"
+                    style={styles.input}
+                  />
+                </View>
+
+                <View style={styles.fieldContainer}>
+                  <TextInput
+                    mode="outlined"
+                    label="Last Name"
+                    value={lastName}
+                    onChangeText={setLastName}
+                    onBlur={() => persistOnBlur()}
+                    placeholder="Enter your last name"
+                    autoCapitalize="words"
+                    textContentType="familyName"
                     style={styles.input}
                   />
                 </View>

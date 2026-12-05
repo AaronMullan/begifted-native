@@ -11,6 +11,8 @@ import * as Sentry from "@sentry/react-native";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 import { fillProfileNameIfMissing, markPendingSignUpName } from "./signup-name";
+import { joinName } from "./name-parts";
+import type { NameParts } from "./name-parts";
 import {
   markPendingLegalAcceptance,
   recordLegalAcceptance,
@@ -54,7 +56,7 @@ export async function availableSocialProviders(): Promise<SocialProvider[]> {
 }
 
 async function signInWithApple(): Promise<
-  { user: User; name: string } | { cancelled: true }
+  { user: User; name: NameParts } | { cancelled: true }
 > {
   // Apple embeds the SHA-256 of the nonce in the ID token; Supabase hashes the
   // raw value we hand it and compares, which blocks token replay.
@@ -91,10 +93,11 @@ async function signInWithApple(): Promise<
   // never inside the ID token — this credential is the one chance to keep it.
   // Stash it before anything can fail; app/index.tsx writes it once a session
   // exists, so a failed Supabase call or profile write here doesn't lose it.
-  const name = [credential.fullName?.givenName, credential.fullName?.familyName]
-    .filter(Boolean)
-    .join(" ");
-  if (name && credential.email) {
+  const name: NameParts = {
+    first: credential.fullName?.givenName ?? "",
+    last: credential.fullName?.familyName ?? "",
+  };
+  if (joinName(name) && credential.email) {
     await markPendingSignUpName(credential.email, name);
   }
 
@@ -108,7 +111,7 @@ async function signInWithApple(): Promise<
 }
 
 async function signInWithGoogle(): Promise<
-  { user: User; name: string } | { cancelled: true }
+  { user: User; name: NameParts } | { cancelled: true }
 > {
   configureGoogle();
   if (Platform.OS === "android") {
@@ -136,7 +139,10 @@ async function signInWithGoogle(): Promise<
     token: idToken,
   });
   if (error) throw error;
-  return { user: data.user, name: user.name ?? "" };
+  return {
+    user: data.user,
+    name: { first: user.givenName ?? "", last: user.familyName ?? "" },
+  };
 }
 
 async function hasLegalAcceptance(userId: string): Promise<boolean> {
@@ -160,7 +166,7 @@ export async function signInWithProvider(
   provider: SocialProvider,
   acceptanceMethod: SocialAcceptanceMethod
 ): Promise<SocialSignInResult> {
-  let result: { user: User; name: string } | { cancelled: true };
+  let result: { user: User; name: NameParts } | { cancelled: true };
   try {
     result =
       provider === "apple" ? await signInWithApple() : await signInWithGoogle();
@@ -175,10 +181,9 @@ export async function signInWithProvider(
   if ("cancelled" in result) return result;
 
   const { user, name } = result;
-  const trimmedName = name.trim();
-  if (trimmedName) {
+  if (joinName(name)) {
     try {
-      await fillProfileNameIfMissing(user.id, trimmedName);
+      await fillProfileNameIfMissing(user.id, name);
     } catch (err) {
       Sentry.captureException(err, {
         tags: { feature: "signup-name", provider },

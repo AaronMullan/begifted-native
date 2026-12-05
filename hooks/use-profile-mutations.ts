@@ -7,6 +7,8 @@ import type { Profile } from "../lib/api";
 
 interface UpdateProfileData {
   full_name?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
   avatar_url?: string | null;
   billing_address_city?: string | null;
   billing_address_state?: string | null;
@@ -33,12 +35,14 @@ export function useUpdateProfile() {
       // Use update instead of upsert - profile row should exist from signup trigger.
       // Send only the fields the caller passed: a column included here as null
       // is cleared, so a partial save (e.g. the avatar alone) must not carry
-      // full_name. Username is never sent (min-3-char constraint).
+      // the name. Username is never sent (min-3-char constraint).
       const payload: Record<string, unknown> = {
         updated_at: new Date().toISOString(),
       };
 
       if ("full_name" in data) payload.full_name = data.full_name ?? null;
+      if ("first_name" in data) payload.first_name = data.first_name ?? null;
+      if ("last_name" in data) payload.last_name = data.last_name ?? null;
       if ("avatar_url" in data) payload.avatar_url = data.avatar_url ?? null;
       if ("billing_address_city" in data)
         payload.billing_address_city = data.billing_address_city ?? null;
