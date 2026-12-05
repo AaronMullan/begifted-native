@@ -114,3 +114,17 @@ test("splits a marker stored as one string by an older app version", async () =>
     { onConflict: "id" }
   );
 });
+
+test("never overwrites a profile that has only a last name", async () => {
+  await markPendingSignUpName("maya@example.com", {
+    first: "Someone",
+    last: "Else",
+  });
+  mockMaybeSingle.mockResolvedValue({
+    data: { first_name: null, last_name: "Lin" },
+    error: null,
+  });
+
+  expect(await flushPendingSignUpName(user)).toBe(false);
+  expect(mockUpsert).not.toHaveBeenCalled();
+});

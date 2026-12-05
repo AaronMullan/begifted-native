@@ -93,8 +93,8 @@ export async function markPendingSignUpName(
 }
 
 /**
- * Writes `name` only when the profile has no first name, so a name the account
- * already has in parts is never replaced. A `full_name` without parts can be
+ * Writes `name` only when the profile has neither name part, so a name the
+ * account already has in parts is never replaced. A `full_name` without parts can be
  * replaced: the signup trigger leaves Google's combined token name that way so
  * the provider's own given/family names land here. Resolves true when it
  * wrote. Throws on failure; callers decide whether that is reportable or
@@ -109,11 +109,11 @@ export async function fillProfileNameIfMissing(
 
   const { data, error } = await supabase
     .from("profiles")
-    .select("first_name")
+    .select("first_name, last_name")
     .eq("id", userId)
     .maybeSingle();
   if (error) throw error;
-  if (data?.first_name) return false;
+  if (data?.first_name || data?.last_name) return false;
 
   // .select().single() turns an RLS-filtered no-op into an error, which a bare
   // write would not surface.

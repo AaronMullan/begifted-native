@@ -119,16 +119,3 @@ CREATE TRIGGER customerio_sync_on_profile_update
     OLD.lifecycle_email_status IS DISTINCT FROM NEW.lifecycle_email_status
   )
   EXECUTE FUNCTION public.notify_customerio_sync();
-
--- Existing names: no account has the parts stored anywhere else, so split.
--- The sync trigger rebuilds full_name from the parts, which for the stored
--- names (no leading, trailing or repeated whitespace) is the same string.
--- Runs after the trigger above so each backfilled profile re-identifies with
--- its new last_name.
-UPDATE public.profiles p
-SET (first_name, last_name) = (
-  SELECT s.first_name, s.last_name FROM public.split_full_name(p.full_name) s
-)
-WHERE p.first_name IS NULL
-  AND p.last_name IS NULL
-  AND NULLIF(btrim(p.full_name), '') IS NOT NULL;

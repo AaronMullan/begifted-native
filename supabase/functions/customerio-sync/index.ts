@@ -72,14 +72,17 @@ function toUnixSeconds(value: unknown): number | undefined {
 
 // A profile can hold full_name without parts: Google's combined token name
 // until the app writes the provider's own given/family names. The first word
-// is the best guess for an email greeting until then.
+// is the best guess for an email greeting then. A profile with only a last
+// name gets no first name, not its surname.
 function firstName(
   storedFirst: unknown,
+  storedLast: unknown,
   fullName: unknown
 ): string | undefined {
   if (typeof storedFirst === "string" && storedFirst.trim()) {
     return storedFirst.trim();
   }
+  if (typeof storedLast === "string" && storedLast.trim()) return undefined;
   if (typeof fullName !== "string") return undefined;
   return fullName.trim().split(/\s+/)[0] || undefined;
 }
@@ -208,7 +211,7 @@ serve(async (req: Request) => {
       email_verified: Boolean(authUser.email_confirmed_at),
       name: profileAttr(profile?.full_name),
       first_name: profileAttr(
-        firstName(profile?.first_name, profile?.full_name)
+        firstName(profile?.first_name, profile?.last_name, profile?.full_name)
       ),
       last_name: profileAttr(profile?.last_name),
       created_at: toUnixSeconds(authUser.created_at),

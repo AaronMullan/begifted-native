@@ -269,7 +269,11 @@ export default function ProfileSettings() {
       await updateProfile.mutateAsync({
         userId: user.id,
         data: {
-          ...nameColumns({ first: trimmedFirstName, last: trimmedLastName }),
+          // Only when edited: a profile holding full_name without parts shows
+          // it split for display, and saving that split would replace the
+          // provider's own given/family names before the app can write them.
+          ...(nameChanged &&
+            nameColumns({ first: trimmedFirstName, last: trimmedLastName })),
           ...(locationChanged && {
             billing_address_city: trimmedCity || null,
             billing_address_state: trimmedState || null,
