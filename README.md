@@ -16,6 +16,15 @@ shipped to iOS and Android and deployed to the web.
   <img src="docs/screenshots/people.png" width="200" alt="People list: each person with their next occasion" />
 </p>
 
+## Try it
+
+Sign up at [begifted.vercel.app](https://begifted.vercel.app) with an email address and
+confirm it from the link BeGifted sends. (Apple and Google sign-in are on the iOS and
+Android builds only.) Then add someone from the People tab by describing them in your own
+words: who they are to you, what they're into, when their birthday is. BeGifted asks
+follow-up questions until it has enough to go on and shows you the profile and occasions
+it built for review. For each person you save, it finds gift ideas for their occasions.
+
 ## Highlights
 
 - **AI in the product, not bolted on.** Adding a person is a conversation: a Supabase
@@ -23,17 +32,13 @@ shipped to iOS and Android and deployed to the web.
   language. Gift ideas come from web-search-capable models (OpenAI, Anthropic, Google)
   behind a provider-agnostic client, with the active model and prompts switchable at
   runtime from an admin panel and a prompt playground for testing changes.
-- **Safety evals.** A scheduled GitHub Actions job runs an eval set against the deployed
-  conversation function, with an LLM judge classifying each response as refused or
-  proceeded. It fails on hard-floor regressions (must-refuse categories, or an
-  over-refusal rate above a set limit) rather than gating merges on noisy output.
-- **Disciplined OTA releases.** JS updates ship through EAS Update, gated by
-  `runtimeVersion` (`appVersion` policy) so native-dependency changes can't reach
-  incompatible binaries. `npm run update` runs a preflight that refuses to publish a
-  bundle missing its Sentry DSN. Release notes are compiled from per-ticket changelog
-  fragments (`changelog.d/`) into [CHANGELOG.md](CHANGELOG.md).
+- **Safety evals.** A weekly GitHub Actions job runs an eval set against the deployed
+  conversation function, with an LLM judge classifying each response. See
+  [Decisions](#decisions) for why it's an alarm rather than a merge gate.
+- **Release notes from fragments.** Each ticket adds a fragment to `changelog.d/`, and
+  releases compile them into [CHANGELOG.md](CHANGELOG.md), so parallel PRs never conflict.
 - **CI on every PR.** Prettier, ESLint, Jest + React Native Testing Library (run twice,
-  in UTC and east of Greenwich, to catch date bugs), and Deno tests for edge functions.
+  in UTC and in Tokyo, to catch date bugs), and Deno tests for edge functions.
   Husky runs lint-staged on commit and `tsc --noEmit` on push.
 - **Infrastructure as PRs.** Merging to `main` auto-applies SQL migrations and deploys
   edge functions via GitHub Actions; nothing is deployed from a laptop.
@@ -87,6 +92,41 @@ flowchart LR
   occasions, and sends notifications both in-app and via Expo push.
 - Prompts and the active AI model are stored in Postgres, so they can be versioned and
   changed without a deploy.
+
+## Decisions
+
+- **Refusals fail closed.** When a model refuses or returns prose where JSON was
+  expected, the shared AI client throws an `AIRefusalError` instead of passing the text
+  on, and the edge function answers with a fixed, app-owned message
+  ([`_shared/error-response.ts`](supabase/functions/_shared/error-response.ts)). A
+  self-harm signal gets a crisis message with the 988 line, and the flow stops. Nothing
+  improvised by the model reaches the user on that path.
+- **A model per task, not one model for everything.** The intake conversation, including
+  deciding when it knows enough, runs on a small, fast model (`gpt-4.1-mini`). Only the
+  closing line of that conversation goes to a stronger one (`gpt-5.4`): the small model
+  couldn't write a grounded observation about the person without inventing facts or
+  drifting into gift advice. The closing is also filtered so it can't claim the person is
+  saved before they are.
+- **Safety evals are a weekly alarm, not a merge gate.** LLM output isn't deterministic,
+  so a per-PR gate would either flake or need its thresholds loosened until it caught
+  nothing. The [Safety Evals](.github/workflows/safety-evals.yml) workflow runs against the
+  deployed functions every Monday and fails only on a hard floor: a must-pass case getting
+  the wrong verdict, or the over-refusal rate on sensitive-but-legitimate requests passing
+  a limit. If the judge model itself is unavailable (quota, rate limit, outage), the run
+  exits with a separate "inconclusive" code, so an infrastructure problem never reads as a
+  safety regression.
+- **OTA updates are gated by runtime version, with a preflight.** JS updates ship through
+  EAS Update with the `appVersion` runtime policy, and any native-dependency change bumps
+  `expo.version` in the same PR, so new JS can't reach a binary whose native code doesn't
+  match. `npm run update` first runs
+  [`scripts/assert-ota-env.mjs`](scripts/assert-ota-env.mjs): `eas update` inlines
+  `EXPO_PUBLIC_*` values from the local machine, and a bundle published without the
+  Sentry DSN would silently drop every crash report and feedback submission from that
+  update.
+- **Date tests run twice, the second time in Tokyo.** The main Jest run pins `TZ=UTC`,
+  which is exactly the zone where reading a local-midnight `Date` back as UTC looks
+  correct. CI re-runs the occasion-date suite under `TZ=Asia/Tokyo`, so that class of
+  off-by-one-day bug fails in CI instead of shipping.
 
 ## Getting started
 
