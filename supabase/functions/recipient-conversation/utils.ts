@@ -119,3 +119,18 @@ export function isPartOfStoredName(
     extractedParts.length > 0 && extractedParts.every((w) => storedParts.has(w))
   );
 }
+
+// Clients may only speak as the user or replay the assistant's earlier turns.
+// add_occasion passes each role to the model as a chat role, so a client-sent
+// system turn would arrive as real system instructions. This does not police
+// content: text typed inside a user turn still reaches the transcript-based
+// prompts as-is.
+export function hasOnlyChatRoles(messages: unknown[]): boolean {
+  return messages.every(
+    (m) =>
+      typeof m === "object" &&
+      m !== null &&
+      ((m as { role?: unknown }).role === "user" ||
+        (m as { role?: unknown }).role === "assistant")
+  );
+}
