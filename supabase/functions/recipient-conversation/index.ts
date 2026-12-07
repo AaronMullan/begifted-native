@@ -14,7 +14,11 @@ import type { IntakeRules } from "./intake-rules.ts";
 import { screenInput } from "../_shared/moderation.ts";
 import { recordGateIncident } from "../_shared/safety-incidents.ts";
 
-import { isPartOfStoredName, parseOpenAIJSON } from "./utils.ts";
+import {
+  hasOnlyChatRoles,
+  isPartOfStoredName,
+  parseOpenAIJSON,
+} from "./utils.ts";
 import { loadAIConfig, type AIOverride } from "../_shared/ai-config-loader.ts";
 import {
   internalErrorResponse,
@@ -313,6 +317,17 @@ serve(async (req) => {
             ...corsHeaders,
             "Content-Type": "application/json",
           },
+          status: 400,
+        }
+      );
+    }
+    if (!hasOnlyChatRoles(messages)) {
+      return new Response(
+        JSON.stringify({
+          error: "Messages may only have the roles user and assistant",
+        }),
+        {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
           status: 400,
         }
       );

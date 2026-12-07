@@ -119,3 +119,17 @@ export function isPartOfStoredName(
     extractedParts.length > 0 && extractedParts.every((w) => storedParts.has(w))
   );
 }
+
+// Clients may only speak as the user or replay the assistant's earlier turns.
+// Any other role (system, developer, tool) would let a caller inject their own
+// instructions: add_occasion passes roles to the model as chat roles, and the
+// other paths render them into transcript lines the model reads as authority.
+export function hasOnlyChatRoles(messages: unknown[]): boolean {
+  return messages.every(
+    (m) =>
+      typeof m === "object" &&
+      m !== null &&
+      ((m as { role?: unknown }).role === "user" ||
+        (m as { role?: unknown }).role === "assistant")
+  );
+}
