@@ -121,9 +121,10 @@ export function isPartOfStoredName(
 }
 
 // Clients may only speak as the user or replay the assistant's earlier turns.
-// Any other role (system, developer, tool) would let a caller inject their own
-// instructions: add_occasion passes roles to the model as chat roles, and the
-// other paths render them into transcript lines the model reads as authority.
+// add_occasion passes each role to the model as a chat role, so a client-sent
+// system turn would arrive as real system instructions. This does not police
+// content: text typed inside a user turn still reaches the transcript-based
+// prompts as-is.
 export function hasOnlyChatRoles(messages: unknown[]): boolean {
   return messages.every(
     (m) =>
