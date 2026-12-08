@@ -37,7 +37,7 @@ function formatDay(iso: string): string {
 function inviteMessage(link: string): string {
   return [
     "Hey — I’ve been using BeGifted and thought you’d like it. It’s like having your own personal gifting concierge. It does the work so you don’t have to.",
-    "It’s in beta for iPhone. Here’s my invite:",
+    "It’s for iPhone. Here’s my invite:",
     link,
   ].join("\n\n");
 }
@@ -143,7 +143,7 @@ export default function InviteSettings() {
     body = (
       <>
         <Text style={styles.intro}>
-          Send a few friends a link to the beta. Each link is for one person.
+          Send a few friends a link to BeGifted. Each link is for one person.
         </Text>
 
         <Text style={styles.count}>

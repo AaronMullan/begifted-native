@@ -8,7 +8,7 @@ import { Spacing } from "../../lib/spacing";
 
 /**
  * Contextual legal notice for the add-recipient surfaces: the Terms require
- * users to have the right to provide recipient info, and beta ships a
+ * users to have the right to provide recipient info, and the app ships a
  * lightweight adults-only notice instead of age fields or stored consent.
  * The one-liner stays visible; "Learn more" opens the full disclosure, which
  * must keep its wording and stay non-blocking (no acknowledgment step).

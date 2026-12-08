@@ -127,11 +127,6 @@ export default function Settings() {
               label="Notifications"
               onPress={push("/settings/notifications")}
             />
-            <Divider />
-            <SettingsRow
-              label="Billing & Subscription"
-              onPress={push("/settings/billing")}
-            />
             {invitesEnabled && (
               <>
                 <Divider />

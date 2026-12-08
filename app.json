@@ -2,7 +2,7 @@
   "expo": {
     "name": "BeGifted",
     "slug": "begifted",
-    "version": "1.0.6",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "begifted",
@@ -10,7 +10,7 @@
     "ios": {
       "buildNumber": "17",
       "bundleIdentifier": "com.begifted.app",
-      "supportsTablet": true,
+      "supportsTablet": false,
       "usesAppleSignIn": true,
       "infoPlist": {
         "NSContactsUsageDescription": "This app would like to access your contacts to help you import gift recipients.",
