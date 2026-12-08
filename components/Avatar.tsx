@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
 import { Image } from "expo-image";
@@ -51,15 +52,19 @@ export default function Avatar({
   initials,
 }: AvatarProps) {
   const photoSource = usePhotoSource(photoUrl, photoBucket);
+  // A persisted signed URL can be expired with no disk-cache copy; show the
+  // initials until a fresh URL (a different uri) arrives.
+  const [failedUri, setFailedUri] = useState<string | undefined>();
   const dimensions = { width: size, height: size, borderRadius: size / 2 };
   // A white circle disappears against the beige header/settings backgrounds,
   // so the header context keeps a hairline outline on both photo and fallback.
   const outline = context === "header" && styles.outlined;
 
-  if (photoSource) {
+  if (photoSource && photoSource.uri !== failedUri) {
     return (
       <Image
         source={photoSource}
+        onError={() => setFailedUri(photoSource.uri)}
         style={[dimensions, outline]}
         contentFit="cover"
         accessibilityLabel={`${name} photo`}

@@ -107,6 +107,7 @@ export const AboutRecipientView: React.FC<AboutRecipientViewProps> = ({
   const [informationOpen, setInformationOpen] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const photoSource = usePhotoSource(recipient.photo_url, "recipient-photos");
+  const [failedPhotoUri, setFailedPhotoUri] = useState<string | undefined>();
 
   const handleSavePartial = async (
     fields: Partial<Recipient>,
@@ -215,9 +216,10 @@ export const AboutRecipientView: React.FC<AboutRecipientViewProps> = ({
           <View style={styles.photoPlaceholder}>
             <ActivityIndicator size={20} color={Colors.brand.mediumTeal} />
           </View>
-        ) : photoSource ? (
+        ) : photoSource && photoSource.uri !== failedPhotoUri ? (
           <Image
             source={photoSource}
+            onError={() => setFailedPhotoUri(photoSource.uri)}
             style={styles.photoCircle}
             contentFit="cover"
           />

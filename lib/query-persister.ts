@@ -44,9 +44,19 @@ export const persistOptions = {
   maxAge: PERSIST_MAX_AGE_MS,
   buster: PERSIST_BUSTER,
   dehydrateOptions: {
-    shouldDehydrateQuery: (query: { queryKey: readonly unknown[] }) => {
+    // Only settled data: a pending query is dehydrated with its in-flight
+    // promise, which JSON turns into `{}`, and hydrating that throws — the
+    // restore then discards the entire persisted cache.
+    shouldDehydrateQuery: (query: {
+      queryKey: readonly unknown[];
+      state: { status: string };
+    }) => {
       const key = query.queryKey[0];
-      return typeof key === "string" && PERSISTED_QUERY_KEYS.has(key);
+      return (
+        query.state.status === "success" &&
+        typeof key === "string" &&
+        PERSISTED_QUERY_KEYS.has(key)
+      );
     },
   },
 } as const;
