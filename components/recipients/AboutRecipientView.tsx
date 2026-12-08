@@ -14,6 +14,7 @@ import * as ImagePicker from "expo-image-picker";
 import { showSnackbar } from "../GlobalSnackbar";
 import AddMorePeopleButton from "../AddMorePeopleButton";
 import { uploadRecipientPhoto } from "../../lib/recipient-photo";
+import { usePhotoSource } from "../../hooks/use-photo-source";
 import { Colors } from "../../lib/colors";
 import { Radii, Typography } from "../../lib/typography";
 import { supabase } from "../../lib/supabase";
@@ -105,6 +106,7 @@ export const AboutRecipientView: React.FC<AboutRecipientViewProps> = ({
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [informationOpen, setInformationOpen] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const photoSource = usePhotoSource(recipient.photo_url, "recipient-photos");
 
   const handleSavePartial = async (
     fields: Partial<Recipient>,
@@ -215,7 +217,7 @@ export const AboutRecipientView: React.FC<AboutRecipientViewProps> = ({
           </View>
         ) : recipient.photo_url ? (
           <Image
-            source={{ uri: recipient.photo_url }}
+            source={photoSource}
             style={styles.photoCircle}
             contentFit="cover"
           />

@@ -136,20 +136,20 @@ export default function ProfileSettings() {
         encoding: FileSystem.EncodingType.Base64,
       });
       const { data, error } = await invokeWithRetry<{
-        publicUrl?: string;
+        path?: string;
         error?: string;
       }>(
         "upload-avatar",
         { body: { base64, contentType: AVATAR_CONTENT_TYPE } },
         2
       );
-      if (error || !data?.publicUrl) {
+      if (error || !data?.path) {
         throw new Error(error?.message ?? data?.error ?? "Upload failed");
       }
 
       await updateProfile.mutateAsync({
         userId: user.id,
-        data: { avatar_url: data.publicUrl },
+        data: { avatar_url: data.path },
       });
       showSnackbar("Profile photo updated.");
     } catch (err) {
@@ -452,6 +452,7 @@ export default function ProfileSettings() {
                     size={96}
                     context="header"
                     photoUrl={profile?.avatar_url}
+                    photoBucket="avatars"
                     initials={deriveUserInitials(
                       displayName,
                       user?.email ?? ""

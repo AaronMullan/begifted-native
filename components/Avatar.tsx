@@ -3,6 +3,8 @@ import { Text } from "react-native-paper";
 import { Image } from "expo-image";
 import { Colors } from "../lib/colors";
 import { FontFamily } from "../lib/typography";
+import { usePhotoSource } from "../hooks/use-photo-source";
+import type { PhotoBucket } from "../lib/storage-photo";
 
 /**
  * Where the avatar renders, which fixes its colors (per-context spec):
@@ -30,6 +32,8 @@ type AvatarProps = {
   size: number;
   context: AvatarContext;
   photoUrl?: string | null;
+  /** Storage bucket a stored `photoUrl` path belongs to. */
+  photoBucket?: PhotoBucket;
   /**
    * Precomputed initials override — the user-identity contexts derive theirs
    * with an email fallback (see deriveUserInitials). Defaults to initials
@@ -43,8 +47,10 @@ export default function Avatar({
   size,
   context,
   photoUrl,
+  photoBucket = "recipient-photos",
   initials,
 }: AvatarProps) {
+  const photoSource = usePhotoSource(photoUrl, photoBucket);
   const dimensions = { width: size, height: size, borderRadius: size / 2 };
   // A white circle disappears against the beige header/settings backgrounds,
   // so the header context keeps a hairline outline on both photo and fallback.
@@ -53,7 +59,7 @@ export default function Avatar({
   if (photoUrl) {
     return (
       <Image
-        source={{ uri: photoUrl }}
+        source={photoSource}
         style={[dimensions, outline]}
         contentFit="cover"
         accessibilityLabel={`${name} photo`}

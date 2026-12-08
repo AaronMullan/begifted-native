@@ -98,6 +98,7 @@ export default function Header({ colorful: _colorful = false }: HeaderProps) {
                 size={36}
                 context="header"
                 photoUrl={profile?.avatar_url}
+                photoBucket="avatars"
                 initials={initials}
               />
             </Pressable>

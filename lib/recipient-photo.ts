@@ -19,7 +19,7 @@ export async function uploadRecipientPhoto(
     // device is often thermally throttling with a saturated uplink — so we
     // avoid the default 3-attempt hammering. Still falls back to null (DEV-177).
     const { data, error } = await invokeWithRetry<{
-      publicUrl?: string;
+      path?: string;
       error?: string;
     }>(
       "upload-recipient-photo",
@@ -28,7 +28,7 @@ export async function uploadRecipientPhoto(
       },
       2
     );
-    if (error || !data?.publicUrl) {
+    if (error || !data?.path) {
       const message = error?.message ?? data?.error ?? "Upload failed";
       console.error("[photo] upload error:", message);
       Sentry.captureException(new Error(message), {
@@ -36,7 +36,7 @@ export async function uploadRecipientPhoto(
       });
       return null;
     }
-    return data.publicUrl;
+    return data.path;
   } catch (err) {
     console.error("[photo] upload failed:", err);
     Sentry.captureException(err, {

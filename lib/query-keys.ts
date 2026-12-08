@@ -37,6 +37,10 @@ export const queryKeys = {
   // Contacts picked in "Add X People" whose setup hasn't finished (on-device)
   unfinishedPeople: (userId: string) => ["unfinishedPeople", userId] as const,
 
+  // Signed URL for a private storage object
+  signedPhoto: (bucket: string, path: string) =>
+    ["signedPhoto", bucket, path] as const,
+
   // Notifications
   notifications: (userId: string) => ["notifications", userId] as const,
   unreadNotificationCount: (userId: string) =>
