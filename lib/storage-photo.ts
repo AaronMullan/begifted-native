@@ -11,7 +11,8 @@ export const SIGNED_PHOTO_TTL_SECONDS = 60 * 60;
 const PUBLIC_OBJECT_MARKER = "/storage/v1/object/public/";
 
 export type StoredPhoto =
-  { kind: "storage"; path: string } | { kind: "remote"; uri: string };
+  | { kind: "storage"; path: string; publicUrl?: string }
+  | { kind: "remote"; uri: string };
 
 /**
  * Reads a stored `photo_url` / `avatar_url`. Values are bucket-relative object
@@ -32,8 +33,15 @@ export function parseStoredPhoto(
     const rest = value.slice(
       markerIndex + PUBLIC_OBJECT_MARKER.length + bucket.length + 1
     );
-    const path = decodeURIComponent(rest.split(/[?#]/)[0]);
-    return path ? { kind: "storage", path } : null;
+    const encoded = rest.split(/[?#]/)[0];
+    let path = encoded;
+    try {
+      path = decodeURIComponent(encoded);
+    } catch {
+      // A malformed escape must not throw during render; the raw path is the
+      // best remaining guess.
+    }
+    return path ? { kind: "storage", path, publicUrl: value } : null;
   }
 
   if (value.includes("://")) return { kind: "remote", uri: value };

@@ -215,7 +215,7 @@ export const AboutRecipientView: React.FC<AboutRecipientViewProps> = ({
           <View style={styles.photoPlaceholder}>
             <ActivityIndicator size={20} color={Colors.brand.mediumTeal} />
           </View>
-        ) : recipient.photo_url ? (
+        ) : photoSource ? (
           <Image
             source={photoSource}
             style={styles.photoCircle}

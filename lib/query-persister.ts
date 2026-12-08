@@ -23,6 +23,10 @@ const PERSISTED_QUERY_KEYS = new Set([
   // AI-derived moment suggestions: persisting caps the cost at one
   // recommend_occasions call per recipient per maxAge window.
   "momentSuggestions",
+  // A persisted signed URL may have expired, but expo-image looks up its disk
+  // cache by the path-based cacheKey first, so photos paint offline and before
+  // the stale query re-signs.
+  "signedPhoto",
 ]);
 
 export const asyncStoragePersister = createAsyncStoragePersister({

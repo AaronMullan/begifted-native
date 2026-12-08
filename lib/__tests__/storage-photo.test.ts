@@ -20,11 +20,17 @@ describe("parseStoredPhoto", () => {
     expect(parseStoredPhoto(PUBLIC, "recipient-photos")).toEqual({
       kind: "storage",
       path: "u1/123.jpg",
+      publicUrl: PUBLIC,
     });
-    expect(parseStoredPhoto(`${PUBLIC}?t=1`, "recipient-photos")).toEqual({
-      kind: "storage",
-      path: "u1/123.jpg",
-    });
+    expect(parseStoredPhoto(`${PUBLIC}?t=1`, "recipient-photos")).toMatchObject(
+      { kind: "storage", path: "u1/123.jpg" }
+    );
+  });
+
+  it("does not throw on a malformed escape", () => {
+    expect(
+      parseStoredPhoto(PUBLIC.replace("123", "%E0%A4%A"), "recipient-photos")
+    ).toMatchObject({ kind: "storage" });
   });
 
   it("passes through URLs it did not upload", () => {

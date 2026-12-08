@@ -56,7 +56,7 @@ export default function Avatar({
   // so the header context keeps a hairline outline on both photo and fallback.
   const outline = context === "header" && styles.outlined;
 
-  if (photoUrl) {
+  if (photoSource) {
     return (
       <Image
         source={photoSource}

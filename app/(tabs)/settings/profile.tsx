@@ -110,7 +110,7 @@ export default function ProfileSettings() {
 
   // Pick from the library, upload via the service_role edge function (direct
   // client uploads to storage are RLS-rejected on this project), then persist
-  // the returned public URL on the profile. Mirrors uploadRecipientPhoto.
+  // the returned object path on the profile. Mirrors uploadRecipientPhoto.
   async function handleChangePhoto() {
     if (!user) return;
 
