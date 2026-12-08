@@ -14,7 +14,9 @@ export type RateLimitedFunction =
   | "extract-user-preferences";
 
 // Set well above observed peaks: the busiest real hour on record added 8
-// people and 21 occasions, roughly 100–150 conversation turns. These caps
+// people and 21 occasions, roughly 100–150 conversation turns, and the app
+// re-sends a conversation turn up to three times on a 5xx, so a provider
+// outage at that pace still has to fit under the hourly cap. These caps
 // only exist to stop one account looping a function and spending tokens
 // without bound; the provider dashboards' monthly spend limits are the
 // backstop behind them.
@@ -22,7 +24,7 @@ export const RATE_LIMITS: Record<
   RateLimitedFunction,
   { perHour: number; perDay: number }
 > = {
-  "recipient-conversation": { perHour: 300, perDay: 1500 },
+  "recipient-conversation": { perHour: 500, perDay: 2000 },
   "synthesize-recipient-profile": { perHour: 60, perDay: 300 },
   "synthesize-giver-profile": { perHour: 60, perDay: 300 },
   "extract-user-preferences": { perHour: 60, perDay: 300 },
@@ -72,11 +74,7 @@ export async function enforceRateLimit(
     }),
     {
       status: 429,
-      headers: {
-        ...corsHeaders,
-        "Content-Type": "application/json",
-        "Retry-After": "3600",
-      },
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
     }
   );
 }
