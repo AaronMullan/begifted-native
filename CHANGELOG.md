@@ -19,6 +19,21 @@ commit. Started 2026-06-13; the prior **Build 45** release (2026-06-12) was
 backfilled retroactively so testers have notes for what they're already
 running. Earlier builds (≤ 44) are not backfilled here.
 
+## 2026-12-07 — OTA (runtime 1.0.6)
+
+### App
+
+- Photos of the people you add, and your own profile photo, now load through short-lived private links, in preparation for making them unreachable from outside the app (DEV-582).
+- Sign-up and Settings ask for first and last name separately, so a two-word first name like "Mary Ann" is kept whole in greetings (DEV-623).
+- When a gift has sold out by the time you tap View Product, the app now says so and asks before swapping it: find another, or open the page anyway (DEV-627).
+
+### Backend
+
+- The prompt Playground's custom prompts and model choices now work only for admin accounts. Nothing changes in the app for anyone else (DEV-637).
+- Profile photos can now be uploaded only through the app's own upload path. Nothing changes for anyone using the app (DEV-639).
+- Database functions that run behind signup and profile updates can no longer be called directly from outside the app. Nothing changes for anyone using the app (DEV-640).
+- The add-person and add-occasion conversations now refuse requests that try to slip in their own instructions to the AI. Nothing changes for anyone using the app normally (DEV-642).
+
 ## 2026-12-04 — OTA (runtime 1.0.6)
 
 ### App
