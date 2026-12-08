@@ -29,6 +29,7 @@ import {
   isAdmin,
   requireUser,
 } from "../_shared/require-user.ts";
+import { enforceRateLimit } from "../_shared/rate-limit.ts";
 import {
   callAI,
   getApiKey,
@@ -187,6 +188,13 @@ serve(async (req) => {
     const { user, errorResponse } = await requireUser(req, corsHeaders);
     timings.auth_ms = Date.now() - authStartedAt;
     if (errorResponse) return errorResponse;
+
+    const rateLimited = await enforceRateLimit(
+      user.id,
+      "recipient-conversation",
+      corsHeaders
+    );
+    if (rateLimited) return rateLimited;
 
     // Parse request body
     const requestBody = await req.json();

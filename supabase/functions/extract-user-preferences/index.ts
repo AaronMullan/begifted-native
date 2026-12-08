@@ -13,6 +13,7 @@ import {
   isAdmin,
   requireUser,
 } from "../_shared/require-user.ts";
+import { enforceRateLimit } from "../_shared/rate-limit.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -77,6 +78,13 @@ serve(async (req) => {
   try {
     const { user, errorResponse } = await requireUser(req, corsHeaders);
     if (errorResponse) return errorResponse;
+
+    const rateLimited = await enforceRateLimit(
+      user.id,
+      "extract-user-preferences",
+      corsHeaders
+    );
+    if (rateLimited) return rateLimited;
 
     const { text, customSystemPrompt, overrideProvider, overrideModel } =
       (await req.json()) as ExtractUserPreferencesRequest;
