@@ -6,6 +6,7 @@ import { callAI, getApiKey, CONVERSATION_MODEL } from "../_shared/ai-client.ts";
 import { internalErrorResponse } from "../_shared/error-response.ts";
 import { loadActivePrompt } from "../_shared/prompt-loader.ts";
 import { requireUser } from "../_shared/require-user.ts";
+import { enforceRateLimit } from "../_shared/rate-limit.ts";
 import {
   extractVoicePrinciple,
   VOICE_HEADING,
@@ -120,6 +121,13 @@ serve(async (req) => {
   try {
     const { user, errorResponse } = await requireUser(req, corsHeaders);
     if (errorResponse) return errorResponse;
+
+    const rateLimited = await enforceRateLimit(
+      user.id,
+      "synthesize-giver-profile",
+      corsHeaders
+    );
+    if (rateLimited) return rateLimited;
 
     const { userId } = (await req.json()) as SynthesizeGiverProfileRequest;
 

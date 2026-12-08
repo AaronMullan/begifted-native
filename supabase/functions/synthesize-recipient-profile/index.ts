@@ -13,6 +13,7 @@ import {
   safetyDeclinedResponse,
 } from "../_shared/error-response.ts";
 import { requireUser } from "../_shared/require-user.ts";
+import { enforceRateLimit } from "../_shared/rate-limit.ts";
 import {
   buildRecipientNoteContext,
   buildRecipientOutcomeContext,
@@ -143,6 +144,13 @@ serve(async (req) => {
   try {
     const { user, errorResponse } = await requireUser(req, corsHeaders);
     if (errorResponse) return errorResponse;
+
+    const rateLimited = await enforceRateLimit(
+      user.id,
+      "synthesize-recipient-profile",
+      corsHeaders
+    );
+    if (rateLimited) return rateLimited;
 
     const { recipientId, skipGiftGeneration } = (await req.json()) as {
       recipientId?: unknown;
