@@ -71,9 +71,9 @@ export default function BillingSettings() {
     );
   }
 
-  // A non-functional "Coming Soon" billboard, reachable only by the
-  // /open/billing deep link: Settings hides its row. It carries no price and no
-  // purchase link, since App Review reads either as an offer to buy outside
+  // A non-functional "Coming Soon" billboard. Settings hides its row, so only
+  // a link to the route (e.g. /open/billing) reaches it. It carries no price
+  // and no purchase link, since App Review reads either as an offer to buy outside
   // in-app purchase (guidelines 2.1, 3.1.1).
   return (
     <View style={styles.container}>
