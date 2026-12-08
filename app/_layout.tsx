@@ -70,8 +70,7 @@ Sentry.init({
   replaysOnErrorSampleRate: 1,
   integrations: [
     Sentry.mobileReplayIntegration(),
-    // Beta bug-report widget (DEV-96). Friendly copy for non-technical
-    // testers; lets them attach a screenshot and prefills name/email from the
+    // Bug-report widget. Friendly copy for non-technical users; lets them attach a screenshot and prefills name/email from the
     // signed-in Sentry user so there's one less thing to type.
     Sentry.feedbackIntegration({
       formTitle: "Report a Bug",
