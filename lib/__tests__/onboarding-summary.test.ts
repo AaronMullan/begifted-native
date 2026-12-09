@@ -58,6 +58,7 @@ describe("onboardingSummaryLine", () => {
     expect(around(56, 94)).toBe("A · around $75");
     expect(around(60, 95)).toBe("A · around $75");
     expect(around(120, 190)).toBe("A · around $150");
+    expect(around(50, 100)).toBe("A · $50–$100");
   });
 
   it("names things not to give", () => {

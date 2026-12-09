@@ -105,9 +105,10 @@ export function useOnboardingFlow(userId: string, savedFirstName: string) {
   // Refs, not state: two taps in one frame both see the same render's state.
   const saving = useRef(false);
   const aboutAnswered = useRef(false);
-  // Saved only once the server has screened it, so a refused answer never
-  // reaches the giver profile.
-  const aboutSaved = useRef(false);
+  // Set once a reply comes back unrefused, which means the server screened
+  // the about-you answer and let it through. Until then a refusal may be
+  // about that answer, and the answer stays out of the giver profile.
+  const aboutPassed = useRef(false);
 
   const messages: OnboardingMessage[] = [
     ...prefix,
@@ -169,7 +170,7 @@ export function useOnboardingFlow(userId: string, savedFirstName: string) {
   async function answerAboutYou(raw: string | null) {
     if (aboutAnswered.current) return;
     aboutAnswered.current = true;
-    aboutSaved.current = false;
+    aboutPassed.current = false;
     const answer = raw?.trim().slice(0, ABOUT_GIVER_MAX_CHARS) || null;
     setAboutGiver(answer);
     setPrefix((prev) => [
@@ -203,10 +204,9 @@ export function useOnboardingFlow(userId: string, savedFirstName: string) {
     }
   }
 
-  // The first turn screens only the about-you answer, so a refusal there is
-  // about it: ask that question again. Later turns also carry that answer,
-  // but it has already passed, so a refusal then is about the person: start
-  // the person over from BeGifted's opening question.
+  // Until a reply has come back, a refusal may be about the about-you
+  // answer: ask that question again. Once it has passed, a refusal is about
+  // the person: start them over from BeGifted's opening question.
   function stopForSafety(
     message: string,
     kind: SafetyKind,
@@ -223,7 +223,7 @@ export function useOnboardingFlow(userId: string, savedFirstName: string) {
       setPrefix((prev) => [...prev.slice(0, -1)]);
       setPhase("about");
     } else {
-      setTurns(history.slice(0, 1));
+      setTurns(history[0]?.api.role === "assistant" ? history.slice(0, 1) : []);
     }
     if (isCrisisSafetyKind(kind)) {
       setCrisisMessage(message);
@@ -257,13 +257,13 @@ export function useOnboardingFlow(userId: string, savedFirstName: string) {
           data.message ?? data.reply ?? SAFETY_DECLINED_FALLBACK_MESSAGE,
           data.safety_kind ?? "generic",
           history,
-          history.length === 0
+          !aboutPassed.current
         );
         return;
       }
-      if (about && !aboutSaved.current) {
-        aboutSaved.current = true;
-        void saveGiverProfile(about);
+      if (!aboutPassed.current) {
+        aboutPassed.current = true;
+        if (about) void saveGiverProfile(about);
       }
 
       const reply = data?.reply?.trim() || "I understand. Tell me more.";

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from "react-native";
 import { ActivityIndicator, Button } from "react-native-paper";
 import { useRouter } from "expo-router";
@@ -59,6 +59,8 @@ const OnboardingConversation: React.FC<{
   const insets = useSafeAreaInsets();
   const flow = useOnboardingFlow(userId, savedFirstName);
   const [leaving, setLeaving] = useState(false);
+  // Two taps in one frame both see leaving === false.
+  const leavingRef = useRef(false);
   // The full name stays on the summary card; everything else addresses the
   // person by first name, as the design does ("Save Maya").
   const personName = (
@@ -70,6 +72,8 @@ const OnboardingConversation: React.FC<{
   // The notifications explainer comes once, on the way out of onboarding,
   // whichever way the user leaves.
   async function leave(to: Href) {
+    if (leavingRef.current) return;
+    leavingRef.current = true;
     setLeaving(true);
     await offerPushIntro();
     router.replace(to);

@@ -121,6 +121,7 @@ const OnboardingChat: React.FC<OnboardingChatProps> = ({
         <View style={styles.inputBar}>
           <TextInput
             key={sentCount}
+            autoFocus={sentCount > 0}
             mode="flat"
             dense
             value={draft}

@@ -41,8 +41,16 @@ function budgetPhrase(data: ExtractedData): string | null {
     // Extraction stores "around $75" as a band about the stated amount
     // (0.8x–1.25x, or ±25%). Its geometric mean recovers that amount; snapped
     // to $5 it reads as what the user said.
-    const anchor = min ? Math.round(Math.sqrt(min * max) / 5) * 5 : max;
-    return `around ${dollars(anchor)}`;
+    if (!min) return `around ${dollars(max)}`;
+    const anchor = Math.round(Math.sqrt(min * max) / 5) * 5;
+    // Only a band built around one amount reads back as that amount; a range
+    // the user actually gave ("$50 to $100, flexible") stays a range.
+    const isBand =
+      min >= anchor * 0.7 &&
+      min <= anchor * 0.85 &&
+      max >= anchor * 1.2 &&
+      max <= anchor * 1.3;
+    if (isBand) return `around ${dollars(anchor)}`;
   }
   if (min && max) return `${dollars(min)}–${dollars(max)}`;
   if (max) return `up to ${dollars(max)}`;
