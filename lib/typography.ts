@@ -169,6 +169,64 @@ export const Typography = {
     fontFamily: FontFamily.sans.semibold,
     fontSize: 9.625,
   } satisfies TextStyle,
+  // Opening conversation (Figma "02 · Opening", 7052:10464).
+  openingGreeting: {
+    fontFamily: FontFamily.serif.bold,
+    fontSize: 36,
+    lineHeight: 42,
+  } satisfies TextStyle,
+  openingTitle: {
+    fontFamily: FontFamily.serif.bold,
+    fontSize: 30,
+    lineHeight: 36,
+  } satisfies TextStyle,
+  openingLead: {
+    fontFamily: FontFamily.sans.regular,
+    fontSize: 17,
+    lineHeight: 24,
+  } satisfies TextStyle,
+  chatBubble: {
+    fontFamily: FontFamily.sans.regular,
+    fontSize: 16,
+    lineHeight: 22,
+  } satisfies TextStyle,
+  timelineTitle: {
+    fontFamily: FontFamily.sans.semibold,
+    fontSize: 16,
+    lineHeight: 20.8,
+  } satisfies TextStyle,
+  chatInput: {
+    fontFamily: FontFamily.sans.regular,
+    fontSize: 15,
+    lineHeight: 19.5,
+  } satisfies TextStyle,
+  openingAccent: {
+    fontFamily: FontFamily.sans.semibold,
+    fontSize: 15,
+    lineHeight: 19.5,
+  } satisfies TextStyle,
+  summaryLine: {
+    fontFamily: FontFamily.sans.medium,
+    fontSize: 14,
+    lineHeight: 18.2,
+  } satisfies TextStyle,
+  privacyLine: {
+    fontFamily: FontFamily.sans.semibold,
+    fontSize: 12,
+    lineHeight: 15.6,
+  } satisfies TextStyle,
+  progressLabel: {
+    fontFamily: FontFamily.sans.semibold,
+    fontSize: 11,
+    lineHeight: 14.3,
+  } satisfies TextStyle,
+  summaryEyebrow: {
+    fontFamily: FontFamily.sans.semibold,
+    fontSize: 10,
+    lineHeight: 13,
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+  } satisfies TextStyle,
 } as const;
 
 /**

@@ -13,7 +13,9 @@ import { normalizeBirthday } from "../utils/birthday";
  * model didn't extract one; leaves a truly unparseable value in place so
  * the review form can surface its inline error.
  */
-function sanitizeExtractedBirthday(extracted: ExtractedData): ExtractedData {
+export function sanitizeExtractedBirthday(
+  extracted: ExtractedData
+): ExtractedData {
   if (!("birthday" in extracted) || extracted.birthday == null)
     return extracted;
   const canonical = normalizeBirthday(extracted.birthday);
