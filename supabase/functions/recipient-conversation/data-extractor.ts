@@ -22,6 +22,9 @@ import {
   ADD_RECIPIENT_WRAP_UP_DEFAULT,
   ADD_RECIPIENT_DEFAULT_TEMPLATE,
   ADD_RECIPIENT_EXTRACTION_DEFAULT,
+  ONBOARDING_ABOUT_GIVER_SKIPPED,
+  ONBOARDING_DEFAULT_TEMPLATE,
+  ONBOARDING_SUMMARY_FALLBACK,
   interpolateExtractionPrompt,
   SAFETY_PREAMBLE,
   isPreambleDecline,
@@ -37,6 +40,7 @@ import {
   stripAllSetCompletion,
   stripHandoffClaims,
   stripQuestions,
+  stripSummaryClaims,
 } from "./completion.ts";
 // @ts-ignore - Deno environment variables are resolved at runtime
 export const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
@@ -76,8 +80,15 @@ export async function handleConversation(
   customSystemPrompt?: string,
   aiOverride?: AIOverride,
   customIntakeRules?: IntakeRules,
-  customExtractionPrompt?: string
+  customExtractionPrompt?: string,
+  // Onboarding only: what the user said about themselves, or null if they
+  // skipped the question.
+  aboutGiver?: string | null
 ): Promise<ConversationResponse> {
+  // Onboarding runs the same required-field intake as Add Person; only the
+  // prompt, the giver context, and the ready-turn closing differ.
+  const isOnboarding = conversationType === "onboarding";
+  const isIntake = conversationType === "add_recipient" || isOnboarding;
   const turnStartedAt = Date.now();
   const timings: Record<string, number> = {};
   // Every exit path logs one line so a slow turn in the log stream can be
@@ -123,12 +134,18 @@ export async function handleConversation(
         )
       : null;
   const conversationTemplatePromise =
-    conversationType === "add_recipient" && !customSystemPrompt
-      ? timedLoad(
-          "add_recipient_conversation",
-          ADD_RECIPIENT_DEFAULT_TEMPLATE,
-          "prompt_load_ms"
-        )
+    isIntake && !customSystemPrompt
+      ? isOnboarding
+        ? timedLoad(
+            "onboarding_conversation",
+            ONBOARDING_DEFAULT_TEMPLATE,
+            "prompt_load_ms"
+          )
+        : timedLoad(
+            "add_recipient_conversation",
+            ADD_RECIPIENT_DEFAULT_TEMPLATE,
+            "prompt_load_ms"
+          )
       : null;
   // The extraction call can't start until its prompt is in hand, so unlike
   // the loads above this one would add a full round trip to every turn; a
@@ -166,23 +183,22 @@ export async function handleConversation(
   // A draft from the Playground arrives already validated. An invalid active
   // row must not break intake for everyone, so it falls back to the defaults
   // and logs loudly instead.
-  const intakeRulesPromise: Promise<IntakeRules> | null =
-    conversationType !== "add_recipient"
-      ? null
-      : customIntakeRules
-        ? Promise.resolve(customIntakeRules)
-        : timedLoad("add_recipient_rules", "", "rules_load_ms").then((text) => {
-            if (!text) return DEFAULT_INTAKE_RULES;
-            const parsed = parseIntakeRules(text);
-            if (parsed.ok) return parsed.rules;
-            console.error(
-              JSON.stringify({
-                tag: "intake_rules_invalid",
-                errors: parsed.errors,
-              })
-            );
-            return DEFAULT_INTAKE_RULES;
-          });
+  const intakeRulesPromise: Promise<IntakeRules> | null = !isIntake
+    ? null
+    : customIntakeRules
+      ? Promise.resolve(customIntakeRules)
+      : timedLoad("add_recipient_rules", "", "rules_load_ms").then((text) => {
+          if (!text) return DEFAULT_INTAKE_RULES;
+          const parsed = parseIntakeRules(text);
+          if (parsed.ok) return parsed.rules;
+          console.error(
+            JSON.stringify({
+              tag: "intake_rules_invalid",
+              errors: parsed.errors,
+            })
+          );
+          return DEFAULT_INTAKE_RULES;
+        });
   // Build context info about what we know
   let contextInfo: ContextInfo = {};
   if (existingData) {
@@ -299,7 +315,7 @@ export async function handleConversation(
   // for the post-processing below.
   let readyClosingFallback: string | null = null;
   const intakeRules = (await intakeRulesPromise) ?? DEFAULT_INTAKE_RULES;
-  if (conversationType === "add_recipient") {
+  if (isIntake) {
     // The extractor is not asked for a readiness block: the runtime is the
     // single source for every anchor and the state, and generating the block
     // costs ~130 output tokens on the slowest call of the turn. The block is
@@ -351,8 +367,9 @@ export async function handleConversation(
     if (contextInfo.readiness.state === "ready") {
       const wrapUpName =
         contextInfo.name || contextInfo.existing_name || "this person";
-      const wrapUpTemplate =
-        (await wrapUpTemplatePromise) ?? ADD_RECIPIENT_WRAP_UP_DEFAULT;
+      const wrapUpTemplate = isOnboarding
+        ? ONBOARDING_SUMMARY_FALLBACK
+        : ((await wrapUpTemplatePromise) ?? ADD_RECIPIENT_WRAP_UP_DEFAULT);
       readyClosingFallback = wrapUpTemplate.replace(
         /\{\{recipientName\}\}/g,
         wrapUpName
@@ -384,13 +401,18 @@ export async function handleConversation(
       .replace(/\{\{priorityGuidance\}\}/g, priorityGuidance)
       .replace(/\{\{recipientName\}\}/g, recipientName)
       .replace(/\{\{today\}\}/g, today)
+      .replace(
+        /\{\{aboutGiver\}\}/g,
+        aboutGiver?.trim() || ONBOARDING_ABOUT_GIVER_SKIPPED
+      )
       .replace(/\{\{requiredFields\}\}/g, renderRequiredFields(intakeRules));
   }
 
   // Build conversation prompt based on conversation type
   let systemPrompt = "";
   switch (conversationType) {
-    case "add_recipient": {
+    case "add_recipient":
+    case "onboarding": {
       if (customSystemPrompt) {
         // Playground testing — interpolate template variables into custom prompt
         systemPrompt = interpolatePrompt(customSystemPrompt);
@@ -489,14 +511,14 @@ export async function handleConversation(
   // the recipient is saved or that gift ideas have started — neither has
   // happened until the review screen. Enforced here, not only in the prompt.
   if (readyClosingFallback) {
+    // The onboarding summary names the usual gift amount, so only its save
+    // claims are stripped; the full handoff filter would drop the summary.
+    const stripClaims = isOnboarding ? stripSummaryClaims : stripHandoffClaims;
     reply =
       stripQuestions(
-        stripHandoffClaims(stripAllSetCompletion(reply, recipientName))
+        stripClaims(stripAllSetCompletion(reply, recipientName))
       ) || readyClosingFallback;
-  } else if (
-    conversationType === "add_recipient" &&
-    contextInfo.readiness?.state !== "ready"
-  ) {
+  } else if (isIntake && contextInfo.readiness?.state !== "ready") {
     // Non-ready add_recipient turn: a required field is still missing, so strip
     // any completion line the model appended. Completion must be impossible
     // while a required field is unmet — one response can never contain both a
@@ -512,8 +534,7 @@ export async function handleConversation(
   return {
     reply,
     shouldShowNextStepButton:
-      conversationType !== "add_recipient" ||
-      contextInfo.readiness?.state === "ready",
+      !isIntake || contextInfo.readiness?.state === "ready",
     conversationContext: contextInfo,
     resolvedSystemPrompt: systemPrompt,
     timings: finishTimings(contextInfo.readiness?.state ?? "n/a"),

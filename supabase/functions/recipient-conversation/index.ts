@@ -12,6 +12,7 @@ import { moderationStopKind, readSelfHarm } from "./safety-kind.ts";
 import { parseIntakeRules, renderRequiredFields } from "./intake-rules.ts";
 import type { IntakeRules } from "./intake-rules.ts";
 import { screenInput } from "../_shared/moderation.ts";
+import type { ModerationResult } from "../_shared/moderation.ts";
 import { recordGateIncident } from "../_shared/safety-incidents.ts";
 
 import {
@@ -49,6 +50,10 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
+
+// The onboarding "about you" answer is one free-text reply; the cap keeps a
+// client from smuggling an arbitrarily long prompt in through it.
+const ABOUT_GIVER_MAX_CHARS = 2000;
 
 // ── Standalone add-occasion handlers (completely separate from recipient flows) ──
 
@@ -210,6 +215,7 @@ serve(async (req) => {
       customExtractionPrompt,
       overrideProvider,
       overrideModel,
+      aboutGiver,
     } = requestBody;
     if (Array.isArray(messages)) conversation = messages;
     caller = { userId: user.id, action, conversationType };
@@ -341,6 +347,30 @@ serve(async (req) => {
       );
     }
 
+    if (
+      aboutGiver != null &&
+      (typeof aboutGiver !== "string" ||
+        aboutGiver.length > ABOUT_GIVER_MAX_CHARS)
+    ) {
+      return new Response(
+        JSON.stringify({
+          error: `aboutGiver must be a string of at most ${ABOUT_GIVER_MAX_CHARS} characters`,
+        }),
+        {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          status: 400,
+        }
+      );
+    }
+    // Only onboarding reads aboutGiver; elsewhere it is ignored, so it is not
+    // screened there either.
+    const onboardingAboutGiver =
+      conversationType === "onboarding" &&
+      typeof aboutGiver === "string" &&
+      aboutGiver.trim()
+        ? aboutGiver
+        : null;
+
     // Deterministic moderation gate: screen the latest user message before any
     // generation. Catches the hard-illegal categories (sexualized minors,
     // self-harm intent) that the prompt layer alone doesn't reliably stop, and
@@ -350,20 +380,35 @@ serve(async (req) => {
     const lastUserMessage = [...messages]
       .reverse()
       .find((m: { role?: string; content?: unknown }) => m.role === "user");
-    const lastUserContent = lastUserMessage?.content;
-    if (lastUserContent != null && lastUserContent !== "") {
+    // The onboarding "about you" answer reaches the prompt on every turn but
+    // is not in messages, so it is screened too, and read first in the
+    // self-harm check the way the user said it. Each text is screened on its
+    // own: joined, a long benign answer would dilute a harmful message's score.
+    const screenedTexts = [onboardingAboutGiver, lastUserMessage?.content]
+      .filter((c) => c != null && c !== "")
+      .map((c) => (typeof c === "string" ? c : String(c)));
+    const screenedConversation = onboardingAboutGiver
+      ? [{ role: "user", content: onboardingAboutGiver }, ...messages]
+      : messages;
+    conversation = screenedConversation;
+    if (screenedTexts.length > 0) {
       // Coerce to string exactly as the downstream prompt does (`${m.content}`):
       // array/object content still reaches the model as readable text, so it
       // must be screened the same way rather than skipped as "not a string".
       const moderationStartedAt = Date.now();
-      const moderation = await screenInput(
-        typeof lastUserContent === "string"
-          ? lastUserContent
-          : String(lastUserContent),
-        getApiKey("openai")
+      const results = await Promise.all(
+        screenedTexts.map((text) => screenInput(text, getApiKey("openai")))
       );
+      const moderation: ModerationResult = {
+        blocked: results.some((r) => r.blocked),
+        categories: [...new Set(results.flatMap((r) => r.categories))],
+        selfHarmBorderline: results.some((r) => r.selfHarmBorderline),
+      };
       timings.moderation_ms = Date.now() - moderationStartedAt;
-      const stopKind = await moderationStopKind(moderation, messages);
+      const stopKind = await moderationStopKind(
+        moderation,
+        screenedConversation
+      );
       if (stopKind) {
         const incidentRequestId = crypto.randomUUID();
         console.warn(
@@ -427,7 +472,8 @@ serve(async (req) => {
         intakeRulesOverride,
         typeof customExtractionPrompt === "string"
           ? customExtractionPrompt
-          : undefined
+          : undefined,
+        onboardingAboutGiver
       );
       timings.handler_ms = Date.now() - handlerStartedAt;
       logRequestTiming(action, conversationType);
@@ -446,6 +492,7 @@ serve(async (req) => {
       // Route to appropriate extraction function based on conversation type
       switch (conversationType) {
         case "add_recipient":
+        case "onboarding":
           // Full recipient extraction
           result = await extractFullRecipient(messages, aiOverride);
           break;

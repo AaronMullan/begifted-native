@@ -98,7 +98,7 @@ export const ContextPanel: React.FC<ContextPanelProps> = ({
         </Card.Content>
       </Card>
 
-      {playground.isAddRecipientChat && (
+      {playground.isConversationChat && (
         <ConversationTestCard
           playground={playground}
           input={conversationInput}

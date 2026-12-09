@@ -114,6 +114,17 @@ function resolveTaskModel(
   return { provider: def.taskModel.provider, model: def.taskModel.model };
 }
 
+// The app asks this as fixed copy before the onboarding prompt runs, so the
+// chat test opens on it and sends the answer as aboutGiver, not as a message.
+export const ONBOARDING_ABOUT_YOU_QUESTION =
+  "First, tell me a little about yourself, if you'd like.";
+export const ONBOARDING_SKIP_LABEL = "Skip for now";
+// The about-you question and its answer open the test transcript but are not
+// part of the conversation the onboarding prompt sees.
+const ONBOARDING_PREFIX_LENGTH = 2;
+const SAMPLE_ABOUT_GIVER =
+  "I like finding something people didn't know they wanted. No gift cards.";
+
 export function usePromptPlayground(userId: string) {
   const queryClient = useQueryClient();
   const configQuery = useAppConfig();
@@ -134,6 +145,8 @@ export function usePromptPlayground(userId: string) {
     selectedPromptKey === "add_recipient_conversation" ||
     isIntakeRules ||
     isExtraction;
+  const isOnboardingChat = selectedPromptKey === "onboarding_conversation";
+  const isConversationChat = isAddRecipientChat || isOnboardingChat;
 
   // Playground model — defaults to the model the selected prompt actually uses
   // in production, so Playground tests reflect real behavior. User can still
@@ -214,6 +227,11 @@ export function usePromptPlayground(userId: string) {
   const [testMessages, setTestMessages] = useState<
     { role: string; content: string }[]
   >([]);
+  // Onboarding chat test: undefined until the about-you question is answered,
+  // null when it was skipped.
+  const [aboutGiverAnswer, setAboutGiverAnswer] = useState<
+    string | null | undefined
+  >(undefined);
 
   // Handle prompt key change — reset all state
   function setSelectedPromptKey(key: string) {
@@ -224,6 +242,7 @@ export function usePromptPlayground(userId: string) {
     setGenerationResult(null);
     setTestInput("");
     setTestMessages([]);
+    setAboutGiverAnswer(undefined);
     setPendingRefinement(null);
     // Allow the per-task model defaults to take over for the new prompt.
     userTouchedModelRef.current = false;
@@ -471,6 +490,20 @@ export function usePromptPlayground(userId: string) {
         );
         if (error) throw new Error(await extractInvokeError(error));
         data = result;
+      } else if (isOnboardingChat) {
+        const { data: result, error } = await supabase.functions.invoke(
+          "recipient-conversation",
+          {
+            body: onboardingRequestBody(
+              testMessages,
+              aboutGiverAnswer !== undefined
+                ? aboutGiverAnswer
+                : testInput || SAMPLE_ABOUT_GIVER
+            ),
+          }
+        );
+        if (error) throw new Error(await extractInvokeError(error));
+        data = result;
       } else if (selectedPromptKey === "occasion_recommendations") {
         // Test occasion recommendations — needs recipient data
         if (!selectedRecipientId || !selectedGiverId) return;
@@ -660,7 +693,23 @@ export function usePromptPlayground(userId: string) {
 
   function clearTestMessages() {
     setTestMessages([]);
+    setAboutGiverAnswer(undefined);
     setGenerationResult(null);
+  }
+
+  function onboardingRequestBody(
+    transcript: { role: string; content: string }[],
+    aboutGiver: string | null
+  ) {
+    return {
+      action: "conversation",
+      conversationType: "onboarding",
+      messages: transcript.slice(ONBOARDING_PREFIX_LENGTH),
+      aboutGiver,
+      customSystemPrompt: currentPrompt,
+      overrideProvider: playgroundProvider,
+      overrideModel: playgroundModel,
+    };
   }
 
   async function generateFirstMessage() {
@@ -698,9 +747,33 @@ export function usePromptPlayground(userId: string) {
     }
   }
 
-  async function sendConversationMessage(content: string) {
-    const userMsg = { role: "user", content };
-    const updatedMessages = [...testMessages, userMsg];
+  // Answers the onboarding about-you question (null skips it) and runs the
+  // prompt's first turn, which has no conversation yet.
+  function answerAboutYou(answer: string | null) {
+    setAboutGiverAnswer(answer);
+    return runConversationTurn(
+      [
+        { role: "assistant", content: ONBOARDING_ABOUT_YOU_QUESTION },
+        { role: "user", content: answer ?? ONBOARDING_SKIP_LABEL },
+      ],
+      answer
+    );
+  }
+
+  function sendConversationMessage(content: string) {
+    if (isOnboardingChat && aboutGiverAnswer === undefined) {
+      return answerAboutYou(content);
+    }
+    return runConversationTurn(
+      [...testMessages, { role: "user", content }],
+      aboutGiverAnswer ?? null
+    );
+  }
+
+  async function runConversationTurn(
+    updatedMessages: { role: string; content: string }[],
+    aboutGiver: string | null
+  ) {
     setTestMessages(updatedMessages);
     setIsConversationLoading(true);
 
@@ -708,14 +781,16 @@ export function usePromptPlayground(userId: string) {
       const { data, error } = await supabase.functions.invoke(
         "recipient-conversation",
         {
-          body: {
-            action: "conversation",
-            conversationType: "add_recipient",
-            messages: updatedMessages,
-            ...conversationOverrides,
-            overrideProvider: playgroundProvider,
-            overrideModel: playgroundModel,
-          },
+          body: isOnboardingChat
+            ? onboardingRequestBody(updatedMessages, aboutGiver)
+            : {
+                action: "conversation",
+                conversationType: "add_recipient",
+                messages: updatedMessages,
+                ...conversationOverrides,
+                overrideProvider: playgroundProvider,
+                overrideModel: playgroundModel,
+              },
         }
       );
       if (error) throw new Error(await extractInvokeError(error));
@@ -780,6 +855,8 @@ export function usePromptPlayground(userId: string) {
     promptRegistry: PROMPT_REGISTRY,
     isGiftGeneration,
     isAddRecipientChat,
+    isOnboardingChat,
+    isConversationChat,
     rulesNotInLivePrompt,
 
     // Selection
@@ -832,6 +909,8 @@ export function usePromptPlayground(userId: string) {
     clearTestMessages,
     startConversation: generateFirstMessage,
     sendConversationMessage,
+    aboutGiverAnswer,
+    skipAboutYou: () => answerAboutYou(null),
     isConversationLoading,
 
     // CIS preview + editing (gift generation only)

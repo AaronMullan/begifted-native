@@ -166,6 +166,30 @@ RESPONSE REQUIREMENTS:
     taskModel: { provider: "openai", model: "gpt-4.1-mini" },
   },
   {
+    key: "onboarding_conversation",
+    label: "Onboarding Conversation",
+    description:
+      'The first-run chat that adds the first person, after the user answers "tell me a little about yourself" (or skips). Runs the same required fields as Add Recipient and ends with a summary of what it heard. Separate from the Add Recipient prompt, so changes here leave that chat alone. Test starts at the about-you question.',
+    // No seed text: the live prompt is the active row in system_prompt_versions
+    // (seeded as v1), and a copy here would drift from it.
+    defaultPrompt: "",
+    templateVariables: [
+      // The user's answer to the about-you question, or a note that they
+      // skipped it.
+      "aboutGiver",
+      "requiredFields",
+      "contextInfo",
+      "conversationHistory",
+      "messageCount",
+      "readinessState",
+      "stateGuidance",
+      "priorityGuidance",
+      "recipientName",
+      "today",
+    ],
+    taskModel: { provider: "openai", model: "gpt-4.1-mini" },
+  },
+  {
     key: "occasion_recommendations",
     label: "Occasion Recommendations",
     description:

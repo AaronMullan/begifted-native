@@ -85,18 +85,25 @@ export function stripQuestions(text: string): string {
 // moment the closing shows: the recipient is not saved until the review screen,
 // and gift generation has not started. The live conversation prompt also bars
 // any mention of gifts, recommendations, or next steps in the completion.
-const HANDOFF_CLAIM_PATTERNS: RegExp[] = [
-  /\bgift(?:s|ing)?\b/i,
-  /\brecommend/i,
-  /\bsuggestions?\b/i,
+// Every handoff claim except mentions of gifts, recommendations, and
+// suggestions: the onboarding summary lists the usual gift amount, so those
+// would strip the summary itself.
+const SUMMARY_CLAIM_PATTERNS: RegExp[] = [
   /\btake it from here\b/i,
   /\bnext steps?\b/i,
   /\b(?:been|now|all|is|are|['’]s)\s+(?:now\s+)?(?:saved|added)(?:\s+(?:to|in)\s+(?:your|the)\b|[.!?]*$)/i,
   /\b(?:saved|added)\s+(?:\w+\s+)?(?:to|in)\s+your\b/i,
   /\bon\s+(?:your|the)\s+list\b/i,
-  /\bon\s+(?:the|their|its)\s+way\b/i,
   /\b(?:profile|setup)\s+is\s+(?:complete|done|ready)\b/i,
+  /\bon\s+(?:the|their|its)\s+way\b/i,
   /\b(?:I|we|BeGifted)(?:['’](?:ll|ve|m|re)| will| am| are| is| have)\s+(?:now\s+)?(?:start|begin|get|got|work|pull|put|find|look|search|handle|add|save)/i,
+];
+
+const HANDOFF_CLAIM_PATTERNS: RegExp[] = [
+  /\bgift(?:s|ing)?\b/i,
+  /\brecommend/i,
+  /\bsuggestions?\b/i,
+  ...SUMMARY_CLAIM_PATTERNS,
 ];
 
 /**
@@ -107,9 +114,22 @@ const HANDOFF_CLAIM_PATTERNS: RegExp[] = [
  * caller falls back to the fixed close.
  */
 export function stripHandoffClaims(text: string): string {
+  return dropSentencesMatching(text, HANDOFF_CLAIM_PATTERNS);
+}
+
+/**
+ * stripHandoffClaims for the onboarding summary, which comes before the Save
+ * step and names the usual gift amount: it keeps sentences that only mention
+ * gifts, and drops the rest of the same claims.
+ */
+export function stripSummaryClaims(text: string): string {
+  return dropSentencesMatching(text, SUMMARY_CLAIM_PATTERNS);
+}
+
+function dropSentencesMatching(text: string, patterns: RegExp[]): string {
   return text
     .split(/(?<=[.!?])\s+/)
-    .filter((s) => !HANDOFF_CLAIM_PATTERNS.some((re) => re.test(s)))
+    .filter((s) => !patterns.some((re) => re.test(s)))
     .join(" ")
     .replace(/\s{2,}/g, " ")
     .trim();
