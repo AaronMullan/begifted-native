@@ -12,6 +12,7 @@ import { moderationStopKind, readSelfHarm } from "./safety-kind.ts";
 import { parseIntakeRules, renderRequiredFields } from "./intake-rules.ts";
 import type { IntakeRules } from "./intake-rules.ts";
 import { screenInput } from "../_shared/moderation.ts";
+import type { ModerationResult } from "../_shared/moderation.ts";
 import { recordGateIncident } from "../_shared/safety-incidents.ts";
 
 import {
@@ -380,25 +381,29 @@ serve(async (req) => {
       .reverse()
       .find((m: { role?: string; content?: unknown }) => m.role === "user");
     // The onboarding "about you" answer reaches the prompt on every turn but
-    // is not in messages, so it is screened alongside the latest message, and
-    // read first in the self-harm check the way the user said it.
-    const lastUserContent = [onboardingAboutGiver, lastUserMessage?.content]
+    // is not in messages, so it is screened too, and read first in the
+    // self-harm check the way the user said it. Each text is screened on its
+    // own: joined, a long benign answer would dilute a harmful message's score.
+    const screenedTexts = [onboardingAboutGiver, lastUserMessage?.content]
       .filter((c) => c != null && c !== "")
-      .map((c) => (typeof c === "string" ? c : String(c)))
-      .join("\n\n");
+      .map((c) => (typeof c === "string" ? c : String(c)));
     const screenedConversation = onboardingAboutGiver
       ? [{ role: "user", content: onboardingAboutGiver }, ...messages]
       : messages;
     conversation = screenedConversation;
-    if (lastUserContent !== "") {
+    if (screenedTexts.length > 0) {
       // Coerce to string exactly as the downstream prompt does (`${m.content}`):
       // array/object content still reaches the model as readable text, so it
       // must be screened the same way rather than skipped as "not a string".
       const moderationStartedAt = Date.now();
-      const moderation = await screenInput(
-        lastUserContent,
-        getApiKey("openai")
+      const results = await Promise.all(
+        screenedTexts.map((text) => screenInput(text, getApiKey("openai")))
       );
+      const moderation: ModerationResult = {
+        blocked: results.some((r) => r.blocked),
+        categories: [...new Set(results.flatMap((r) => r.categories))],
+        selfHarmBorderline: results.some((r) => r.selfHarmBorderline),
+      };
       timings.moderation_ms = Date.now() - moderationStartedAt;
       const stopKind = await moderationStopKind(
         moderation,

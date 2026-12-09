@@ -40,7 +40,7 @@ import {
   stripAllSetCompletion,
   stripHandoffClaims,
   stripQuestions,
-  stripSaveClaims,
+  stripSummaryClaims,
 } from "./completion.ts";
 // @ts-ignore - Deno environment variables are resolved at runtime
 export const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
@@ -513,7 +513,7 @@ export async function handleConversation(
   if (readyClosingFallback) {
     // The onboarding summary names the usual gift amount, so only its save
     // claims are stripped; the full handoff filter would drop the summary.
-    const stripClaims = isOnboarding ? stripSaveClaims : stripHandoffClaims;
+    const stripClaims = isOnboarding ? stripSummaryClaims : stripHandoffClaims;
     reply =
       stripQuestions(
         stripClaims(stripAllSetCompletion(reply, recipientName))

@@ -3,7 +3,7 @@ import {
   stripAllSetCompletion,
   stripHandoffClaims,
   stripQuestions,
-  stripSaveClaims,
+  stripSummaryClaims,
 } from "./completion.ts";
 
 // A required-field question and the runtime-owned completion line must never
@@ -259,19 +259,34 @@ Deno.test("keeps details that mention saving, storing, or doing", () => {
 });
 
 Deno.test(
-  "stripSaveClaims keeps an onboarding summary that names the gift amount",
+  "stripSummaryClaims keeps an onboarding summary that names the gift amount",
   () => {
     const summary =
       "Here's what I have for Maya so far: your sister, birthday March 3, about $75 a gift, and she's getting into ceramics.";
-    assertEquals(stripSaveClaims(summary), summary);
+    assertEquals(stripSummaryClaims(summary), summary);
   }
 );
 
-Deno.test("stripSaveClaims drops a sentence saying the person is saved", () => {
-  assertEquals(
-    stripSaveClaims(
-      "Here's what I have for Maya so far: your sister, birthday March 3. Maya's been added to your list."
-    ),
-    "Here's what I have for Maya so far: your sister, birthday March 3."
-  );
-});
+Deno.test(
+  "stripSummaryClaims drops a sentence saying the person is saved",
+  () => {
+    assertEquals(
+      stripSummaryClaims(
+        "Here's what I have for Maya so far: your sister, birthday March 3. Maya's been added to your list."
+      ),
+      "Here's what I have for Maya so far: your sister, birthday March 3."
+    );
+  }
+);
+
+Deno.test(
+  "stripSummaryClaims drops a sentence promising to start on ideas",
+  () => {
+    assertEquals(
+      stripSummaryClaims(
+        "Here's what I have for Maya so far: your sister, birthday March 3. I'll start looking before March 3."
+      ),
+      "Here's what I have for Maya so far: your sister, birthday March 3."
+    );
+  }
+);
