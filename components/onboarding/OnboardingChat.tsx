@@ -19,6 +19,7 @@ type OnboardingChatProps = {
   errorText?: string;
   onRetry?: () => void;
   bottomInset: number;
+  maxLength?: number;
 };
 
 const OnboardingChat: React.FC<OnboardingChatProps> = ({
@@ -30,8 +31,12 @@ const OnboardingChat: React.FC<OnboardingChatProps> = ({
   errorText,
   onRetry,
   bottomInset,
+  maxLength,
 }) => {
   const [draft, setDraft] = useState("");
+  // Paper's multiline input keeps the height of its longest text after being
+  // cleared; remounting it after each send returns it to one line.
+  const [sentCount, setSentCount] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
   const canSend = draft.trim().length > 0 && !isLoading;
 
@@ -39,6 +44,7 @@ const OnboardingChat: React.FC<OnboardingChatProps> = ({
     if (!canSend) return;
     onSend(draft);
     setDraft("");
+    setSentCount((count) => count + 1);
   }
 
   return (
@@ -77,6 +83,7 @@ const OnboardingChat: React.FC<OnboardingChatProps> = ({
         {isLoading ? (
           <View
             style={styles.assistantRow}
+            accessible
             accessibilityLabel="BeGifted is typing"
           >
             <View style={styles.mark}>
@@ -113,9 +120,12 @@ const OnboardingChat: React.FC<OnboardingChatProps> = ({
         {aboveInput}
         <View style={styles.inputBar}>
           <TextInput
+            key={sentCount}
             mode="flat"
+            dense
             value={draft}
             onChangeText={setDraft}
+            maxLength={maxLength}
             placeholder={placeholder}
             placeholderTextColor={Colors.brand.mediumTeal}
             multiline
@@ -123,6 +133,7 @@ const OnboardingChat: React.FC<OnboardingChatProps> = ({
             contentStyle={styles.inputContent}
             underlineColor="transparent"
             activeUnderlineColor="transparent"
+            underlineStyle={styles.noUnderline}
             textColor={Colors.brand.darkTeal}
             accessibilityLabel={placeholder}
           />
@@ -222,18 +233,23 @@ const styles = StyleSheet.create({
     borderColor: "rgba(94, 136, 150, 0.5)",
     paddingVertical: 6,
     paddingRight: 6,
-    paddingLeft: 18,
+    // Paper's flat input insets its text by 14 on its own; with this the
+    // text starts at the design's 18.
+    paddingLeft: 4,
   },
   input: {
     flex: 1,
     backgroundColor: "transparent",
     maxHeight: 140,
-    minHeight: 40,
+  },
+  noUnderline: {
+    display: "none",
   },
   inputContent: {
     paddingHorizontal: 0,
     paddingTop: 10,
     paddingBottom: 10,
+    minHeight: 40,
     ...Typography.chatInput,
   },
   send: {

@@ -47,6 +47,19 @@ describe("onboardingSummaryLine", () => {
     ).toBe("A · $75 and up");
   });
 
+  it("reads a guidance band back as the amount the user said", () => {
+    const around = (min: number, max: number) =>
+      onboardingSummaryLine({
+        name: "A",
+        gift_budget_min: min,
+        gift_budget_max: max,
+        gift_budget_is_guidance: true,
+      });
+    expect(around(56, 94)).toBe("A · around $75");
+    expect(around(60, 95)).toBe("A · around $75");
+    expect(around(120, 190)).toBe("A · around $150");
+  });
+
   it("names things not to give", () => {
     expect(onboardingSummaryLine({ name: "A", avoid: ["gift cards"] })).toBe(
       "A · no gift cards"

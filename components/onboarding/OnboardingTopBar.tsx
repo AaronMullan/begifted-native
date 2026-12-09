@@ -41,7 +41,11 @@ const OnboardingTopBar: React.FC<OnboardingTopBarProps> = ({
               />
             ))}
           </View>
-          {label ? <Text style={styles.label}>{label}</Text> : null}
+          {label ? (
+            <Text style={styles.label} numberOfLines={1}>
+              {label}
+            </Text>
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -64,7 +68,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   progress: {
-    width: 110,
+    minWidth: 110,
     gap: 6,
     alignItems: "flex-end",
     paddingTop: 6,
@@ -72,7 +76,7 @@ const styles = StyleSheet.create({
   segments: {
     flexDirection: "row",
     gap: 4,
-    width: "100%",
+    width: 110,
   },
   segment: {
     flex: 1,

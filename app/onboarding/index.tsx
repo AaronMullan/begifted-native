@@ -14,12 +14,16 @@ import { SafetyCrisisView } from "../../components/recipients/conversation/Safet
 import { PrimaryCta } from "../../components/PrimaryCta";
 import { useAuth } from "../../hooks/use-auth";
 import { useProfile } from "../../hooks/use-profile";
-import { useOnboardingFlow } from "../../hooks/use-onboarding-flow";
+import {
+  ABOUT_GIVER_MAX_CHARS,
+  useOnboardingFlow,
+} from "../../hooks/use-onboarding-flow";
 import { offerPushIntro } from "../../hooks/use-push-notifications";
 import { onboardingNextMoment } from "../../lib/onboarding-summary";
 import { ONBOARDING_SKIP_LABEL } from "../../lib/onboarding-copy";
 import { splitFullName } from "../../lib/name-parts";
 import { Colors } from "../../lib/colors";
+import { Typography } from "../../lib/typography";
 
 /**
  * The opening conversation (Figma "02 · Opening", 7052:10464): Hello, the
@@ -55,12 +59,20 @@ const OnboardingConversation: React.FC<{
   const insets = useSafeAreaInsets();
   const flow = useOnboardingFlow(userId, savedFirstName);
   const [leaving, setLeaving] = useState(false);
-  const personName = flow.extracted?.name?.trim() || flow.personName || "";
+  // The full name stays on the summary card; everything else addresses the
+  // person by first name, as the design does ("Save Maya").
+  const personName = (
+    flow.extracted?.name?.trim() ||
+    flow.personName ||
+    ""
+  ).split(/\s+/)[0];
 
-  async function goHome() {
+  // The notifications explainer comes once, on the way out of onboarding,
+  // whichever way the user leaves.
+  async function leave(to: Href) {
     setLeaving(true);
     await offerPushIntro();
-    router.replace("/dashboard" as Href);
+    router.replace(to);
   }
 
   if (flow.crisisMessage) {
@@ -125,8 +137,8 @@ const OnboardingConversation: React.FC<{
         name={personName}
         summary={flow.summaryLine}
         leaving={leaving}
-        onAddAnother={() => router.replace("/contacts/add" as Href)}
-        onGoHome={goHome}
+        onAddAnother={() => void leave("/contacts/add" as Href)}
+        onGoHome={() => void leave("/dashboard" as Href)}
         bottomInset={insets.bottom}
       />
     );
@@ -148,6 +160,8 @@ const OnboardingConversation: React.FC<{
           onPress={flow.skipAboutYou}
           textColor={Colors.brand.darkTeal}
           style={styles.skip}
+          labelStyle={styles.skipLabel}
+          compact
         >
           {ONBOARDING_SKIP_LABEL}
         </Button>
@@ -164,6 +178,7 @@ const OnboardingConversation: React.FC<{
         errorText={flow.canRetry ? flow.turnErrorText : undefined}
         onRetry={flow.retry}
         bottomInset={insets.bottom + 12}
+        maxLength={flow.phase === "about" ? ABOUT_GIVER_MAX_CHARS : undefined}
       />
     );
   }
@@ -193,5 +208,10 @@ const styles = StyleSheet.create({
   },
   skip: {
     alignSelf: "flex-end",
+    marginRight: -8,
+  },
+  skipLabel: {
+    ...Typography.openingAccent,
+    marginVertical: 4,
   },
 });

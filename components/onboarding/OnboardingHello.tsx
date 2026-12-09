@@ -58,7 +58,7 @@ const OnboardingHello: React.FC<OnboardingHelloProps> = ({
           <Text style={styles.noForms}>No forms.</Text>
         </View>
       </ScrollView>
-      <View style={[styles.footer, { paddingBottom: bottomInset + 24 }]}>
+      <View style={[styles.footer, { paddingBottom: bottomInset + 52 }]}>
         <PrimaryCta label="Let’s start" onPress={onStart} fullWidth />
       </View>
     </View>

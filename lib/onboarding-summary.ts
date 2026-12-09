@@ -37,7 +37,13 @@ function dollars(amount: number): string {
 function budgetPhrase(data: ExtractedData): string | null {
   const min = data.gift_budget_min || null;
   const max = data.gift_budget_max || null;
-  if (max && data.gift_budget_is_guidance) return `around ${dollars(max)}`;
+  if (max && data.gift_budget_is_guidance) {
+    // Extraction stores "around $75" as a band about the stated amount
+    // (0.8x–1.25x, or ±25%). Its geometric mean recovers that amount; snapped
+    // to $5 it reads as what the user said.
+    const anchor = min ? Math.round(Math.sqrt(min * max) / 5) * 5 : max;
+    return `around ${dollars(anchor)}`;
+  }
   if (min && max) return `${dollars(min)}–${dollars(max)}`;
   if (max) return `up to ${dollars(max)}`;
   if (min && data.gift_budget_no_ceiling) return `${dollars(min)} and up`;
@@ -93,7 +99,8 @@ const PERSONAL_OCCASIONS = new Set(["birthday", "anniversary"]);
 export function onboardingNextMoment(
   data: ExtractedData
 ): OnboardingNextMoment | null {
-  const name = data.name?.trim() ?? "";
+  // "Ideas before Zed's birthday", not "Zed Testperson's".
+  const name = data.name?.trim().split(/\s+/)[0] ?? "";
   const birthday = shortBirthday(data.birthday);
   if (birthday) {
     return { dateLabel: birthday, eventLabel: `${possessive(name)} birthday` };

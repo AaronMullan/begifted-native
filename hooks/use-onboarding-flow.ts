@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import * as Haptics from "expo-haptics";
 import * as Sentry from "@sentry/react-native";
 import { useQueryClient } from "@tanstack/react-query";
@@ -58,13 +58,16 @@ type ExtractReply = ExtractedData & {
   message?: string;
 };
 
+// The server rejects a longer aboutGiver outright, which would fail every turn.
+export const ABOUT_GIVER_MAX_CHARS = 2000;
+
 export const NAME_QUESTION = "Lovely to meet you. What should I call you?";
 const TURN_ERROR = "Sorry, I hit an error sending that.";
 
 let nextId = 0;
 function messageId(): string {
   nextId += 1;
-  return `onboarding-${nextId}`;
+  return `onboarding-${Date.now()}-${nextId}`;
 }
 
 function summaryHeading(name: string): string {
@@ -99,6 +102,12 @@ export function useOnboardingFlow(userId: string, savedFirstName: string) {
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const [savedRecipientId, setSavedRecipientId] = useState<string | null>(null);
+  // Refs, not state: two taps in one frame both see the same render's state.
+  const saving = useRef(false);
+  const aboutAnswered = useRef(false);
+  // Saved only once the server has screened it, so a refused answer never
+  // reaches the giver profile.
+  const aboutSaved = useRef(false);
 
   const messages: OnboardingMessage[] = [
     ...prefix,
@@ -158,14 +167,16 @@ export function useOnboardingFlow(userId: string, savedFirstName: string) {
   }
 
   async function answerAboutYou(raw: string | null) {
-    const answer = raw?.trim() || null;
+    if (aboutAnswered.current) return;
+    aboutAnswered.current = true;
+    aboutSaved.current = false;
+    const answer = raw?.trim().slice(0, ABOUT_GIVER_MAX_CHARS) || null;
     setAboutGiver(answer);
     setPrefix((prev) => [
       ...prev,
       { id: messageId(), role: "user", text: answer ?? ONBOARDING_SKIP_LABEL },
     ]);
     setPhase("person");
-    if (answer) void saveGiverProfile(answer);
     await runTurn([], answer);
   }
 
@@ -192,16 +203,28 @@ export function useOnboardingFlow(userId: string, savedFirstName: string) {
     }
   }
 
-  function stopForSafety(message: string, kind: SafetyKind) {
-    // The about-you text is screened on every turn, so the refusal may be
-    // about it rather than the person: start again from that question.
-    setTurns([]);
+  // The first turn screens only the about-you answer, so a refusal there is
+  // about it: ask that question again. Later turns also carry that answer,
+  // but it has already passed, so a refusal then is about the person: start
+  // the person over from BeGifted's opening question.
+  function stopForSafety(
+    message: string,
+    kind: SafetyKind,
+    history: { api: ApiMessage; shown: OnboardingMessage }[],
+    aboutYouRefused: boolean
+  ) {
     setExtracted(null);
     setPersonName(null);
     setFailedTurn(null);
-    setAboutGiver(null);
-    setPrefix((prev) => [...prev.slice(0, -1)]);
-    setPhase("about");
+    if (aboutYouRefused) {
+      setTurns([]);
+      setAboutGiver(null);
+      aboutAnswered.current = false;
+      setPrefix((prev) => [...prev.slice(0, -1)]);
+      setPhase("about");
+    } else {
+      setTurns(history.slice(0, 1));
+    }
     if (isCrisisSafetyKind(kind)) {
       setCrisisMessage(message);
     } else {
@@ -232,9 +255,15 @@ export function useOnboardingFlow(userId: string, savedFirstName: string) {
       if (data?.safety_declined) {
         stopForSafety(
           data.message ?? data.reply ?? SAFETY_DECLINED_FALLBACK_MESSAGE,
-          data.safety_kind ?? "generic"
+          data.safety_kind ?? "generic",
+          history,
+          history.length === 0
         );
         return;
+      }
+      if (about && !aboutSaved.current) {
+        aboutSaved.current = true;
+        void saveGiverProfile(about);
       }
 
       const reply = data?.reply?.trim() || "I understand. Tell me more.";
@@ -252,12 +281,23 @@ export function useOnboardingFlow(userId: string, savedFirstName: string) {
       }
 
       const ready = [...history.map((turn) => turn.api), api];
-      const fields = await extract(ready);
+      const fields = await extract(ready, history);
       if (fields === "stopped") return;
-      if (!fields) {
+      if (fields === "failed") {
         // The reply landed but the card couldn't be built: keep the reply
         // out of the chat so Try again redoes the whole summary turn.
         setFailedTurn("reply");
+        return;
+      }
+      if (fields === "incomplete") {
+        // Extraction found no name or relationship, so retrying would only
+        // repeat it. Show the reply as an ordinary turn and let the user say
+        // more; the next ready turn builds the card.
+        setExtracted(null);
+        setTurns([
+          ...history,
+          { api, shown: { id: messageId(), role: "assistant", text: reply } },
+        ]);
         return;
       }
       const summaryName = fields.name?.trim() || name || "them";
@@ -284,8 +324,9 @@ export function useOnboardingFlow(userId: string, savedFirstName: string) {
   }
 
   async function extract(
-    conversation: ApiMessage[]
-  ): Promise<ExtractedData | "stopped" | null> {
+    conversation: ApiMessage[],
+    history: { api: ApiMessage; shown: OnboardingMessage }[]
+  ): Promise<ExtractedData | "stopped" | "failed" | "incomplete"> {
     try {
       const { data, error } = await invokeWithRetry<ExtractReply>(
         "recipient-conversation",
@@ -299,18 +340,22 @@ export function useOnboardingFlow(userId: string, savedFirstName: string) {
       );
       if (error) throw error;
       if (data?.safety_declined) {
+        // Extract doesn't send the about-you answer, so this is about the
+        // person: never a reason to ask about the user again.
         stopForSafety(
           data.message ?? SAFETY_DECLINED_FALLBACK_MESSAGE,
-          data.safety_kind ?? "generic"
+          data.safety_kind ?? "generic",
+          history,
+          false
         );
         return "stopped";
       }
       const raw = data?.extractedData ?? data;
-      if (!raw?.name || !raw.relationship_type) return null;
+      if (!raw?.name || !raw.relationship_type) return "incomplete";
       return sanitizeExtractedBirthday(raw);
     } catch (error) {
       reportError(error, "extract");
-      return null;
+      return "failed";
     }
   }
 
@@ -351,7 +396,8 @@ export function useOnboardingFlow(userId: string, savedFirstName: string) {
   }
 
   async function save() {
-    if (!extracted || isSaving) return;
+    if (!extracted || saving.current) return;
+    saving.current = true;
     setIsSaving(true);
     setSaveError(false);
     try {
@@ -397,6 +443,7 @@ export function useOnboardingFlow(userId: string, savedFirstName: string) {
       });
       setSaveError(true);
     } finally {
+      saving.current = false;
       setIsSaving(false);
     }
   }

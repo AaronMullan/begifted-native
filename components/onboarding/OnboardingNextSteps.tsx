@@ -51,7 +51,12 @@ const OnboardingNextSteps: React.FC<OnboardingNextStepsProps> = ({
   return (
     <View style={styles.flex}>
       <ScrollView style={styles.flex} contentContainerStyle={styles.content}>
-        <Text style={styles.title} accessibilityRole="header">
+        <Text
+          style={styles.title}
+          accessibilityRole="header"
+          numberOfLines={1}
+          adjustsFontSizeToFit
+        >
           Here’s what happens next
         </Text>
         <OnboardingSummaryCard title="What I have so far" summary={summary} />
@@ -70,7 +75,7 @@ const OnboardingNextSteps: React.FC<OnboardingNextStepsProps> = ({
           ))}
         </View>
       </ScrollView>
-      <View style={[styles.footer, { paddingBottom: bottomInset + 16 }]}>
+      <View style={[styles.footer, { paddingBottom: bottomInset + 2 }]}>
         {saveError ? (
           <Text style={styles.error}>{StateCopy.saveFailed(name)}</Text>
         ) : null}

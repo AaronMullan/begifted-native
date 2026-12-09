@@ -11,13 +11,12 @@ import {
   launchNotificationId,
   noteNotificationTap,
 } from "./use-app-open-tracking";
-import { logProductEvent } from "../lib/api";
+import { fetchUserPreferences, logProductEvent } from "../lib/api";
 import {
   setPushIntroVisible as setIntroVisible,
   usePushIntroVisible,
   waitForPushIntroClosed,
 } from "../lib/push-intro-visibility";
-import { supabase } from "../lib/supabase";
 import { queryKeys } from "../lib/query-keys";
 import {
   isPushPermissionGranted,
@@ -139,12 +138,12 @@ export function discardLaunchNotification(): void {
 // A failed read counts as not completed: the explainer then waits for the
 // next launch instead of possibly covering onboarding.
 async function onboardingCompleted(userId: string): Promise<boolean> {
-  const { data, error } = await supabase
-    .from("user_preferences")
-    .select("onboarding_completed")
-    .eq("user_id", userId)
-    .maybeSingle();
-  return !error && data?.onboarding_completed === true;
+  try {
+    const preferences = await fetchUserPreferences(userId);
+    return preferences?.onboarding_completed === true;
+  } catch {
+    return false;
+  }
 }
 
 /**

@@ -27,7 +27,12 @@ const OnboardingSaved: React.FC<OnboardingSavedProps> = ({
   return (
     <View style={styles.flex}>
       <ScrollView style={styles.flex} contentContainerStyle={styles.content}>
-        <Text style={styles.title} accessibilityRole="header">
+        <Text
+          style={styles.title}
+          accessibilityRole="header"
+          numberOfLines={1}
+          adjustsFontSizeToFit
+        >
           {name}’s saved
         </Text>
         <OnboardingSummaryCard
@@ -38,7 +43,7 @@ const OnboardingSaved: React.FC<OnboardingSavedProps> = ({
           Want to add someone else now, or head to Home?
         </Text>
       </ScrollView>
-      <View style={[styles.footer, { paddingBottom: bottomInset + 16 }]}>
+      <View style={[styles.footer, { paddingBottom: bottomInset + 9 }]}>
         <PrimaryCta
           label="Add another person"
           onPress={onAddAnother}
