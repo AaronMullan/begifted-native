@@ -143,7 +143,8 @@ export default function InviteSettings() {
     body = (
       <>
         <Text style={styles.intro}>
-          Send a few friends a link to BeGifted. Each link is for one person.
+          Know someone who’d love BeGifted? Send them an invite. Each link is
+          for one person.
         </Text>
 
         <Text style={styles.count}>
