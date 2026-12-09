@@ -1,4 +1,8 @@
 import { playgroundStyles } from "@/components/admin/playground/playground-styles";
+import {
+  ONBOARDING_ABOUT_YOU_QUESTION,
+  ONBOARDING_SKIP_LABEL,
+} from "@/hooks/use-prompt-playground";
 import type { PromptPlayground } from "@/hooks/use-prompt-playground";
 import { AdminTheme } from "@/lib/admin-theme";
 import React, { useRef } from "react";
@@ -26,6 +30,10 @@ export const ConversationTestCard: React.FC<ConversationTestCardProps> = ({
   setInput,
 }) => {
   const scrollRef = useRef<ScrollView>(null);
+  const awaitingAboutYou =
+    playground.isOnboardingChat &&
+    playground.testMessages.length === 0 &&
+    !playground.isConversationLoading;
 
   function handleSend() {
     const msg = input.trim();
@@ -61,7 +69,20 @@ export const ConversationTestCard: React.FC<ConversationTestCardProps> = ({
             scrollRef.current?.scrollToEnd({ animated: true })
           }
         >
-          {playground.testMessages.length === 0 &&
+          {awaitingAboutYou && (
+            <View
+              style={[
+                playgroundStyles.messageBubble,
+                playgroundStyles.assistantBubble,
+              ]}
+            >
+              <Text variant="bodySmall" style={playgroundStyles.assistantText}>
+                {ONBOARDING_ABOUT_YOU_QUESTION}
+              </Text>
+            </View>
+          )}
+          {!playground.isOnboardingChat &&
+            playground.testMessages.length === 0 &&
             !playground.isConversationLoading && (
               <View style={playgroundStyles.welcomeMessage}>
                 <Text variant="bodySmall" style={playgroundStyles.welcomeText}>
@@ -98,6 +119,17 @@ export const ConversationTestCard: React.FC<ConversationTestCardProps> = ({
           )}
         </ScrollView>
 
+        {awaitingAboutYou && (
+          <Button
+            mode="text"
+            compact
+            onPress={playground.skipAboutYou}
+            style={styles.skipButton}
+          >
+            {ONBOARDING_SKIP_LABEL}
+          </Button>
+        )}
+
         <View style={playgroundStyles.chatInputRow}>
           <TextInput
             mode="outlined"
@@ -127,5 +159,9 @@ const styles = StyleSheet.create({
     backgroundColor: AdminTheme.inset,
     padding: 8,
     marginBottom: 8,
+  },
+  skipButton: {
+    alignSelf: "flex-start",
+    marginBottom: 4,
   },
 });
