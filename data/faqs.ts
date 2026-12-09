@@ -47,7 +47,7 @@ export const faqs = [
   },
   {
     q: "Do I buy gifts inside BeGifted?",
-    a: "No. During beta, BeGifted recommends gifts and sends you to the retailer’s site to complete the purchase.\n\nThe retailer handles checkout, payment, shipping, returns, and order support.",
+    a: "No. BeGifted recommends gifts and sends you to the retailer’s site to complete the purchase.\n\nThe retailer handles checkout, payment, shipping, returns, and order support.",
   },
   {
     q: "What if a gift idea feels wrong?",
@@ -73,7 +73,7 @@ export const faqs = [
   // Access & Support
   {
     q: "Is BeGifted available on iPhone?",
-    a: "Yes. The current beta is available on iPhone.",
+    a: "Yes. BeGifted is available for iPhone.",
   },
 ];
 
