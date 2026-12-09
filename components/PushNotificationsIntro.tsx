@@ -27,11 +27,11 @@ export default function PushNotificationsIntro({
     >
       <Pressable style={styles.backdrop} onPress={onClose}>
         <Pressable style={styles.card} onPress={() => {}}>
-          <Text style={styles.title}>Turn on notifications</Text>
+          <Text style={styles.title}>Turn On Notifications</Text>
           <Text style={styles.body}>
-            We&apos;ll ask for permission to send notifications so you hear
-            about new gift ideas and get reminders before the occasions
-            you&apos;re tracking. You can change this anytime in Settings.
+            I&apos;ll ask for permission to send notifications so you hear about
+            new gift ideas and get reminders before the occasions you&apos;re
+            tracking. You can change this anytime in Settings.
           </Text>
           <View style={styles.buttonRow}>
             <PrimaryCta label="Continue" onPress={onContinue} />

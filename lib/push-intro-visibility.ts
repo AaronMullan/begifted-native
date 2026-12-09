@@ -23,3 +23,15 @@ function subscribe(listener: () => void): () => void {
 export function usePushIntroVisible(): boolean {
   return useSyncExternalStore(subscribe, () => visible);
 }
+
+/** Resolves once the explainer is off screen (immediately if it already is). */
+export function waitForPushIntroClosed(): Promise<void> {
+  if (!visible) return Promise.resolve();
+  return new Promise((resolve) => {
+    const unsubscribe = subscribe(() => {
+      if (visible) return;
+      unsubscribe();
+      resolve();
+    });
+  });
+}

@@ -2,7 +2,7 @@ import { playgroundStyles } from "@/components/admin/playground/playground-style
 import {
   ONBOARDING_ABOUT_YOU_QUESTION,
   ONBOARDING_SKIP_LABEL,
-} from "@/hooks/use-prompt-playground";
+} from "@/lib/onboarding-copy";
 import type { PromptPlayground } from "@/hooks/use-prompt-playground";
 import { AdminTheme } from "@/lib/admin-theme";
 import React, { useRef } from "react";

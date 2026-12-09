@@ -1,26 +1,17 @@
 import * as Haptics from "expo-haptics";
 import * as Sentry from "@sentry/react-native";
 import * as FileSystem from "expo-file-system/legacy";
-import { FunctionsHttpError } from "@supabase/supabase-js";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Alert, View } from "react-native";
-import { logProductEvent, logProductEvents } from "../lib/api";
 import { queryKeys } from "../lib/query-keys";
-import { supabase } from "../lib/supabase";
 import { uploadRecipientPhoto } from "../lib/recipient-photo";
-import { isBackgroundCancelledFetch } from "../lib/sentry-helpers";
 import { StateCopy } from "../lib/state-copy";
 import { showSnackbar } from "../components/GlobalSnackbar";
 import {
-  backfillBirthdayFromAge,
   birthdayFromOccasionDate,
-  birthdayHasYear,
-  birthYearFromAge,
-  birthYearFromYearOnly,
   formatBirthdayDisplay,
-  normalizeBirthday,
   parseBirthdayRange,
 } from "../utils/birthday";
 import {
@@ -45,11 +36,14 @@ import type { PendingContactProgress } from "../lib/pending-contact-queue";
 import {
   ExtractedData,
   Message,
-  SAFETY_DECLINED_FALLBACK_MESSAGE,
   useConversationFlow,
 } from "./use-conversation-flow";
 import type { SafetyKind } from "./use-conversation-flow";
-import { mergeAvoidList } from "../utils/avoid-list";
+import {
+  insertRecipientWithOccasions,
+  startProfileSynthesis,
+  withBirthdayOccasion,
+} from "../lib/recipient-save";
 
 type InitialAddress = Partial<
   Pick<ExtractedData, "address" | "city" | "state" | "zip_code" | "country">
@@ -86,26 +80,6 @@ function withContactAnniversary(
         ? getNextAnnualOccurrence(anniversary)
         : anniversary,
     },
-  ];
-}
-
-/**
- * The extracted birthday occasion mirrors the birthday the conversation
- * captured, which the review form can since have changed, added or cleared.
- * Skip saves occasions without the occasions screen rebuilding that row, so
- * rebuild it here from the birthday as it now stands.
- */
-function withBirthdayOccasion(
-  occasions: ExtractedData["occasions"],
-  birthday: string | undefined
-): ExtractedData["occasions"] {
-  const date = nextBirthdayOccurrence(birthday);
-  if (!date) return occasions;
-  return [
-    { occasion_type: "birthday", date },
-    ...(occasions ?? []).filter(
-      (occasion) => occasion.occasion_type !== "birthday"
-    ),
   ];
 }
 
@@ -194,43 +168,6 @@ interface UseAddRecipientFlowReturn {
   setShowDataReview: (show: boolean) => void;
   setShowOccasionsSelection: (show: boolean) => void;
   setExtractedData: (data: ExtractedData | null) => void;
-}
-
-// synthesize-recipient-profile chains to gift generation server-side, so a
-// run that fails here means no gift ideas ever arrive. invoke() resolves with
-// an error instead of rejecting, so the error has to be read off the result.
-// Never re-sent automatically: a dropped connection or a gateway timeout
-// (504/546) can come back after the server already started gift generation,
-// and a second run retires that first batch. Only an error the function
-// returned itself means nothing ran, so only that offers Try again.
-async function startProfileSynthesis(
-  recipientId: string,
-  name: string
-): Promise<void> {
-  const { data, error } = await supabase.functions.invoke<{
-    safety_declined?: boolean;
-    message?: string;
-  }>("synthesize-recipient-profile", { body: { recipientId } });
-  if (data?.safety_declined) {
-    showSnackbar(data.message ?? SAFETY_DECLINED_FALLBACK_MESSAGE);
-    return;
-  }
-  if (!error || isBackgroundCancelledFetch(error)) return;
-  console.error("Failed to trigger profile synthesis:", error);
-  Sentry.captureException(error, {
-    tags: {
-      flow: "add_recipient",
-      step: "synthesize_profile",
-      edge_function: "synthesize-recipient-profile",
-    },
-  });
-  if (!(error instanceof FunctionsHttpError)) return;
-  const status = (error.context as Response | undefined)?.status;
-  if (status === 504 || status === 546) return;
-  showSnackbar(`We couldn't start on gift ideas for ${name}.`, {
-    label: "Try again",
-    onPress: () => void startProfileSynthesis(recipientId, name),
-  });
 }
 
 export function useAddRecipientFlow(
@@ -557,116 +494,9 @@ export function useAddRecipientFlow(
       const unsaved: string[] = [];
       if (photoUri && !photoUrl) unsaved.push("the photo");
 
-      // When the conversation captured no birthday, a birthday occasion the
-      // user dated by hand on the occasions screen is the recipient's
-      // birthday — people type the birth date there, year included.
-      const enteredBirthdayOccasion = data.occasions?.find(
-        (occasion) => occasion.occasion_type === "birthday"
-      )?.date;
-      const normalizedBirthday =
-        normalizeBirthday(data.birthday) ??
-        birthdayFromOccasionDate(enteredBirthdayOccasion);
-      // A volunteered age ("my 8 year old") anchors a birth year: onto the
-      // birthday when its month/day is known, else onto birth_year — never a
-      // fabricated Jan-1 birthday, which the cron would read as a real date.
-      // A bare year ("born in 1961") is not a birthday either; it lands on
-      // birth_year the same way.
-      const extractedAge =
-        typeof data.age === "number" ? data.age : Number(data.age);
-      const age = Number.isFinite(extractedAge) ? extractedAge : null;
-      const birthday =
-        backfillBirthdayFromAge(age, normalizedBirthday) ?? normalizedBirthday;
-
-      // Prepare recipient data
-      const recipientData = {
-        user_id: userId,
-        name: data.name!.trim(),
-        relationship_type: data.relationship_type!.trim(),
-        interests:
-          data.interests && data.interests.length > 0 ? data.interests : null,
-        birthday,
-        // A stated year beats a year approximated from an age.
-        birth_year: birthdayHasYear(birthday)
-          ? null
-          : (birthYearFromYearOnly(data.birthday) ?? birthYearFromAge(age)),
-        emotional_tone_preference:
-          data.emotional_tone_preference?.trim() || null,
-        gift_budget_min: data.gift_budget_min || null,
-        gift_budget_max: data.gift_budget_max || null,
-        // A maximum typed on the review form is a ceiling, so it wins.
-        gift_budget_no_ceiling:
-          data.gift_budget_no_ceiling === true && !data.gift_budget_max,
-        gift_budget_is_guidance:
-          data.gift_budget_is_guidance === true && !!data.gift_budget_max,
-        address: data.address?.trim() || null,
-        address_line_2: data.address_line_2?.trim() || null,
-        city: data.city?.trim() || null,
-        state: data.state?.trim() || null,
-        zip_code: data.zip_code?.trim() || null,
-        country: data.country?.trim() || "US",
-        photo_url: photoUrl,
-        // Only ever the user's own words — the extractor refuses to infer this
-        // from a name, language or food, and nothing here may add to it.
-        cultural_context: data.culturalContext?.trim() || null,
-        avoid_list: mergeAvoidList([], data.already_owns, data.avoid).avoidList,
-      };
-
-      // Insert recipient
-      const { data: recipient, error: recipientError } = await supabase
-        .from("recipients")
-        .insert([recipientData])
-        .select()
-        .single();
-
-      if (recipientError) throw recipientError;
-
-      logProductEvent(userId, "person_added", {
-        recipient_id: recipient.id,
-        source: "add_flow",
-      });
-
-      // Create occasions if provided (includes birthday if it was extracted as an occasion)
-      if (data.occasions && data.occasions.length > 0 && recipient) {
-        const occasionsData = data.occasions.map((occasion) => ({
-          user_id: userId,
-          recipient_id: recipient.id,
-          // Birthdays and anniversaries are annual: a birth or wedding date
-          // must land on its next occurrence, not decades in the past.
-          date:
-            (occasion.occasion_type === "birthday" ||
-              occasion.occasion_type === "anniversary") &&
-            occasion.date
-              ? getNextAnnualOccurrence(occasion.date)
-              : occasion.date,
-          occasion_type: occasion.occasion_type || "custom",
-        }));
-
-        const { error: occasionsError } = await supabase
-          .from("occasions")
-          .insert(occasionsData);
-
-        // The person row already exists, so failing the whole save here would
-        // invite a retry that creates a duplicate. Report the gap instead.
-        if (occasionsError) {
-          console.error("Error creating occasions:", occasionsError);
-          Sentry.captureException(occasionsError, {
-            tags: { flow: "add_recipient", step: "save_occasions" },
-          });
-          unsaved.push("their moments");
-        } else {
-          logProductEvents(
-            userId,
-            occasionsData.map((occasion) => ({
-              name: "occasion_added" as const,
-              properties: {
-                recipient_id: recipient.id,
-                occasion_type: occasion.occasion_type,
-                source: "add_flow",
-              },
-            }))
-          );
-        }
-      }
+      const { recipientId, unsavedMoments } =
+        await insertRecipientWithOccasions(userId, data, photoUrl, "add_flow");
+      if (unsavedMoments) unsaved.push("their moments");
 
       // Invalidate cache so dashboard, contacts, and calendar show the new recipient
       await queryClient.invalidateQueries({
@@ -681,7 +511,7 @@ export function useAddRecipientFlow(
 
       // Show success immediately — background work happens after
       setSavedRecipientName(data.name || "Recipient");
-      setSavedRecipientId(recipient.id);
+      setSavedRecipientId(recipientId);
       setPartialSaveMessage(
         unsaved.length > 0 ? StateCopy.saveFailed(unsaved.join(" or ")) : null
       );
@@ -692,9 +522,7 @@ export function useAddRecipientFlow(
       // and updates the DB. We dispatch the request and return immediately
       // so iOS can't kill the JS task before the long server-side chain
       // (synthesis + gift gen ~60s) finishes.
-      if (recipient?.id) {
-        void startProfileSynthesis(recipient.id, data.name || "them");
-      }
+      void startProfileSynthesis(recipientId, data.name || "them");
     } catch (error) {
       console.error("Error saving recipient:", error);
       Sentry.captureException(error, {

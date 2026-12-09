@@ -18,6 +18,10 @@ import {
   getPromptByKey,
   type PromptDefinition,
 } from "@/lib/prompt-registry";
+import {
+  ONBOARDING_ABOUT_YOU_QUESTION,
+  ONBOARDING_SKIP_LABEL,
+} from "@/lib/onboarding-copy";
 
 const VERCEL_BACKEND_URL = "https://be-gifted.vercel.app";
 
@@ -114,11 +118,6 @@ function resolveTaskModel(
   return { provider: def.taskModel.provider, model: def.taskModel.model };
 }
 
-// The app asks this as fixed copy before the onboarding prompt runs, so the
-// chat test opens on it and sends the answer as aboutGiver, not as a message.
-export const ONBOARDING_ABOUT_YOU_QUESTION =
-  "First, tell me a little about yourself, if you'd like.";
-export const ONBOARDING_SKIP_LABEL = "Skip for now";
 // The about-you question and its answer open the test transcript but are not
 // part of the conversation the onboarding prompt sees.
 const ONBOARDING_PREFIX_LENGTH = 2;

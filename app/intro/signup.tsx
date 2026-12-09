@@ -9,7 +9,7 @@ export default function IntroSignUpScreen() {
 
   // The intro gate is set on both paths so the slider never reappears once a
   // user has reached sign-up/sign-in. After redirecting to "/", app/index.tsx
-  // routes a fresh session into the existing /onboarding/welcome flow, or shows
+  // routes a fresh session into the /onboarding conversation, or shows
   // the <Auth /> sign-in form when there is no session yet.
   async function handleSignedUp() {
     await markIntroSeen();

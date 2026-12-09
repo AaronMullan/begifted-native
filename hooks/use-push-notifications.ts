@@ -11,10 +11,11 @@ import {
   launchNotificationId,
   noteNotificationTap,
 } from "./use-app-open-tracking";
-import { logProductEvent } from "../lib/api";
+import { fetchUserPreferences, logProductEvent } from "../lib/api";
 import {
   setPushIntroVisible as setIntroVisible,
   usePushIntroVisible,
+  waitForPushIntroClosed,
 } from "../lib/push-intro-visibility";
 import { queryKeys } from "../lib/query-keys";
 import {
@@ -134,6 +135,33 @@ export function discardLaunchNotification(): void {
   Notifications.clearLastNotificationResponse();
 }
 
+// A failed read counts as not completed: the explainer then waits for the
+// next launch instead of possibly covering onboarding.
+async function onboardingCompleted(userId: string): Promise<boolean> {
+  try {
+    const preferences = await fetchUserPreferences(userId);
+    return preferences?.onboarding_completed === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Shows the pre-permission explainer when the OS would still ask and the user
+ * hasn't dismissed it before, and resolves once it is answered (at once when
+ * it isn't shown). The app shell's accept/decline handlers do the rest.
+ */
+export async function offerPushIntro(): Promise<void> {
+  try {
+    if (!(await needsPushPermissionPrompt())) return;
+    if (await AsyncStorage.getItem(PUSH_INTRO_DECLINED_KEY)) return;
+  } catch {
+    return;
+  }
+  setIntroVisible(true);
+  await waitForPushIntroClosed();
+}
+
 export type PushIntroControls = {
   /** Render the pre-permission explainer when true. */
   introVisible: boolean;
@@ -158,7 +186,11 @@ export function usePushNotifications(): PushIntroControls {
       (async () => {
         if (await needsPushPermissionPrompt()) {
           const declined = await AsyncStorage.getItem(PUSH_INTRO_DECLINED_KEY);
-          if (!declined) setIntroVisible(true);
+          // Onboarding offers the explainer itself, once its first person is
+          // saved; showing it at sign-in would cover the opening screens.
+          if (!declined && (await onboardingCompleted(user.id))) {
+            setIntroVisible(true);
+          }
           return;
         }
         // Already granted (or permanently denied): same silent path as before.

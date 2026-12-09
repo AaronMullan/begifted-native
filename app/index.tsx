@@ -75,7 +75,7 @@ export default function Index() {
         if (!data?.onboarding_completed) {
           discardLaunchNotification();
           discardLaunchLink();
-          router.replace("/onboarding/welcome" as Href);
+          router.replace("/onboarding" as Href);
           return;
         }
         // A tap that cold-launched the app lands on that person's Gift Ideas
