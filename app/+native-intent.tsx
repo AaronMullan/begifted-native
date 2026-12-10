@@ -1,6 +1,7 @@
 import type { Href } from "expo-router";
 import { supabase } from "../lib/supabase";
 import { setLaunchLink } from "../lib/launch-link";
+import { isAiConsentPending } from "../lib/ai-consent-gate";
 import {
   flushPendingInvite,
   setPendingInviteCode,
@@ -111,6 +112,10 @@ export async function redirectSystemPath({
     }
 
     const { data } = await supabase.auth.getSession();
+    if (data.session && isAiConsentPending()) {
+      setLaunchLink(target);
+      return null;
+    }
     if (data.session) return String(target);
     // Signed out, the app is already on the auth gate; it follows the parked
     // link once someone signs in.

@@ -13,6 +13,7 @@ import {
   AI_CONSENT_METHOD,
   recordLegalAcceptance,
 } from "../lib/legal-acceptance";
+import { setAiConsentPending } from "../lib/ai-consent-gate";
 import { PRIVACY_POLICY_URL } from "../lib/legal";
 import { supabase } from "../lib/supabase";
 import { Colors } from "../lib/colors";
@@ -23,7 +24,7 @@ import { Spacing } from "../lib/spacing";
  * Permission to send what the user shares to the AI provider, asked before
  * anything is sent (App Review 5.1.2(i)). app/index.tsx routes every signed-in
  * account here until a consent row exists; agreeing returns to "/", which
- * re-routes and follows any parked launch link.
+ * re-routes and follows any parked launch link or notification tap.
  */
 export default function AiConsent() {
   const router = useRouter();
@@ -39,6 +40,7 @@ export default function AiConsent() {
     // so a failed save keeps the user here to retry.
     const recorded = await recordLegalAcceptance(AI_CONSENT_METHOD);
     if (recorded) {
+      setAiConsentPending(false);
       router.replace("/");
       return;
     }

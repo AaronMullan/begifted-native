@@ -26,6 +26,7 @@ import {
   flushPendingLegalAcceptance,
   hasAiConsent,
 } from "../lib/legal-acceptance";
+import { setAiConsentPending } from "../lib/ai-consent-gate";
 import {
   consumeLaunchLink,
   discardAccountLaunchLink,
@@ -82,6 +83,7 @@ export default function Index() {
         // provider, so permission comes first, for new and existing accounts.
         // A parked launch link or notification stays parked: the consent
         // screen returns here, and this pass follows it.
+        setAiConsentPending(!aiConsent);
         if (!aiConsent) {
           router.replace("/ai-consent" as Href);
           return;
