@@ -1,6 +1,6 @@
-import * as FileSystem from "expo-file-system/legacy";
 import * as Sentry from "@sentry/react-native";
 import { invokeWithRetry } from "./edge-retry";
+import { readPickedImage } from "./picked-image";
 
 // Direct supabase.storage.upload calls to `recipient-photos` get RLS-rejected
 // on this project even with permissive policies — likely a storage-api/plpgsql
@@ -11,9 +11,7 @@ export async function uploadRecipientPhoto(
   photoUri: string
 ): Promise<string | null> {
   try {
-    const base64 = await FileSystem.readAsStringAsync(photoUri, {
-      encoding: FileSystem.EncodingType.Base64,
-    });
+    const { base64, contentType } = await readPickedImage(photoUri);
     // Cap at 2 attempts (one retry): a transient FetchError / 5xx gets a single
     // jittered re-send, but the base64 image payload is large and the failing
     // device is often thermally throttling with a saturated uplink — so we
@@ -24,7 +22,7 @@ export async function uploadRecipientPhoto(
     }>(
       "upload-recipient-photo",
       {
-        body: { base64, contentType: "image/jpeg" },
+        body: { base64, contentType },
       },
       2
     );

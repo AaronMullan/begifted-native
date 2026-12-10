@@ -18,7 +18,6 @@ import {
   ActivityIndicator,
 } from "react-native-paper";
 import * as ImagePicker from "expo-image-picker";
-import * as FileSystem from "expo-file-system/legacy";
 import * as Sentry from "@sentry/react-native";
 import { useState, useEffect } from "react";
 import { useRouter } from "expo-router";
@@ -28,6 +27,7 @@ import {
   KEYBOARD_CTA_GAP,
 } from "../../../lib/constants";
 import { useAuth } from "../../../hooks/use-auth";
+import { readPickedImage } from "../../../lib/picked-image";
 import { clearUnfinishedPeople } from "../../../lib/pending-contact-queue";
 import { useKeyboardHeight } from "../../../hooks/use-keyboard-height";
 import { useProfile } from "../../../hooks/use-profile";
@@ -53,10 +53,6 @@ import { StateCopy } from "../../../lib/state-copy";
 import { joinName, nameColumns, splitFullName } from "../../../lib/name-parts";
 
 const MIN_PASSWORD_LENGTH = 6;
-
-// Content type sent to upload-avatar; expo-image-picker returns JPEG for camera
-// captures and library picks after our resize/edit step.
-const AVATAR_CONTENT_TYPE = "image/jpeg";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 
@@ -132,17 +128,13 @@ export default function ProfileSettings() {
 
     setUploadingPhoto(true);
     try {
-      const base64 = await FileSystem.readAsStringAsync(result.assets[0].uri, {
-        encoding: FileSystem.EncodingType.Base64,
-      });
+      const { base64, contentType } = await readPickedImage(
+        result.assets[0].uri
+      );
       const { data, error } = await invokeWithRetry<{
         path?: string;
         error?: string;
-      }>(
-        "upload-avatar",
-        { body: { base64, contentType: AVATAR_CONTENT_TYPE } },
-        2
-      );
+      }>("upload-avatar", { body: { base64, contentType } }, 2);
       if (error || !data?.path) {
         throw new Error(error?.message ?? data?.error ?? "Upload failed");
       }
