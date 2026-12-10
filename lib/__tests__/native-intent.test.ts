@@ -4,6 +4,7 @@ import {
   discardAccountLaunchLink,
   discardLaunchLink,
 } from "../launch-link";
+import { setAiConsentPending } from "../ai-consent-gate";
 
 const mockGetSession = jest.fn();
 
@@ -30,6 +31,7 @@ async function warm(path: string) {
 beforeEach(() => {
   jest.clearAllMocks();
   discardLaunchLink();
+  setAiConsentPending(false);
   mockGetSession.mockResolvedValue({ data: { session: { user: {} } } });
 });
 
@@ -90,6 +92,12 @@ describe("redirectSystemPath", () => {
     });
     expect(result).toBe("/");
     expect(consumeLaunchLink()).toBeNull();
+  });
+
+  it("parks a link in a running app until the user agrees to AI consent", async () => {
+    setAiConsentPending(true);
+    expect(await warm(`${ORIGIN}/open/add-person`)).toBeNull();
+    expect(consumeLaunchLink()).toBe("/contacts/add");
   });
 
   it("stays put when a running app has no session", async () => {

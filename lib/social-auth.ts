@@ -14,6 +14,7 @@ import { fillProfileNameIfMissing, markPendingSignUpName } from "./signup-name";
 import { joinName } from "./name-parts";
 import type { NameParts } from "./name-parts";
 import {
+  AI_CONSENT_METHOD,
   markPendingLegalAcceptance,
   recordLegalAcceptance,
 } from "./legal-acceptance";
@@ -150,6 +151,7 @@ async function hasLegalAcceptance(userId: string): Promise<boolean> {
     .from("user_legal_acceptances")
     .select("id")
     .eq("user_id", userId)
+    .neq("acceptance_method", AI_CONSENT_METHOD)
     .limit(1);
   if (error) throw error;
   return (data?.length ?? 0) > 0;

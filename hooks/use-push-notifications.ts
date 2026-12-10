@@ -246,9 +246,11 @@ export function usePushNotifications(): PushIntroControls {
   // Handle notification taps → deep link to recipient screen. While the auth
   // gate (route "/") still owns navigation, leave the response for it to
   // consume: navigating here would be overwritten by its replace to Home.
+  // The AI consent screen leaves it too, so the gate follows the tap once the
+  // user has agreed rather than opening Gift Ideas past the consent step.
   const pathname = usePathname();
   useEffect(() => {
-    if (pathname === "/") return;
+    if (pathname === "/" || pathname === "/ai-consent") return;
     const subscription = Notifications.addNotificationResponseReceivedListener(
       (response) => {
         const href = consumeNotificationResponse(
