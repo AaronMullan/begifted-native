@@ -65,6 +65,25 @@ export async function recordLegalAcceptance(
 }
 
 /**
+ * Consent to send what the user shares to the AI provider is stored as a
+ * legal-acceptance row with this method, so it carries the same server-stamped
+ * time, IP and policy versions as the signup acceptance.
+ */
+export const AI_CONSENT_METHOD = "ai_consent";
+
+/** Throws on a failed read: routing on an error would re-ask a user who agreed. */
+export async function hasAiConsent(userId: string): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("user_legal_acceptances")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("acceptance_method", AI_CONSENT_METHOD)
+    .limit(1);
+  if (error) throw error;
+  return (data?.length ?? 0) > 0;
+}
+
+/**
  * Signup with email verification returns no session, so the acceptance can't
  * be recorded at checkbox time (the edge function needs the user's JWT).
  * Stash a marker; the first authenticated load flushes it. Pass `userId` when

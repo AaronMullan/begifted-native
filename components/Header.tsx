@@ -24,6 +24,7 @@ export default function Header({ colorful: _colorful = false }: HeaderProps) {
 
   if (
     pathname.startsWith("/onboarding") ||
+    pathname === "/ai-consent" ||
     pathname.startsWith("/intro") ||
     pathname === INVITE_PATH
   ) {

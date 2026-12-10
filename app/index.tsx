@@ -22,7 +22,10 @@ import GradientBackground from "../components/GradientBackground";
 import StateMessage from "../components/StateMessage";
 import { StateCopy } from "../lib/state-copy";
 import { hasSeenIntro, markIntroSeen } from "../lib/intro-storage";
-import { flushPendingLegalAcceptance } from "../lib/legal-acceptance";
+import {
+  flushPendingLegalAcceptance,
+  hasAiConsent,
+} from "../lib/legal-acceptance";
 import {
   consumeLaunchLink,
   discardAccountLaunchLink,
@@ -62,16 +65,27 @@ export default function Index() {
         }
       });
       try {
-        const { data, error } = await supabase
-          .from("user_preferences")
-          .select("onboarding_completed")
-          .eq("user_id", session.user.id)
-          .maybeSingle();
+        const [{ data, error }, aiConsent] = await Promise.all([
+          supabase
+            .from("user_preferences")
+            .select("onboarding_completed")
+            .eq("user_id", session.user.id)
+            .maybeSingle(),
+          hasAiConsent(session.user.id),
+        ]);
         if (error) throw error;
 
         if (!isMounted || hasNavigated.current) return;
 
         hasNavigated.current = true;
+        // Everything past this point can send what the user types to the AI
+        // provider, so permission comes first, for new and existing accounts.
+        // A parked launch link or notification stays parked: the consent
+        // screen returns here, and this pass follows it.
+        if (!aiConsent) {
+          router.replace("/ai-consent" as Href);
+          return;
+        }
         if (!data?.onboarding_completed) {
           discardLaunchNotification();
           discardLaunchLink();

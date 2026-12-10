@@ -52,13 +52,14 @@ export default function BottomNav() {
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
 
-  // Hide on admin, onboarding, pre-auth intro/verify routes, and the invite
+  // Hide on admin, onboarding and AI consent, pre-auth intro/verify routes, and the invite
   // landing page a friend without the app sees. The tab bar on /verify-email
   // would let an unverified (still signed-out) user tap into the (tabs) group
   // instead of acting on the verification prompt.
   if (
     pathname.startsWith("/admin") ||
     pathname.startsWith("/onboarding") ||
+    pathname === "/ai-consent" ||
     pathname.startsWith("/intro") ||
     pathname.startsWith("/verify-email") ||
     pathname === INVITE_PATH
