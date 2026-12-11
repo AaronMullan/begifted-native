@@ -19,6 +19,36 @@ commit. Started 2026-06-13; the prior **Build 45** release (2026-06-12) was
 backfilled retroactively so testers have notes for what they're already
 running. Earlier builds (≤ 44) are not backfilled here.
 
+## 2026-12-11 — OTA (runtime 1.1.0)
+
+### App
+
+- On the web, changing your profile photo or adding a photo of someone now uploads instead of failing (DEV-655).
+- BeGifted no longer records screen sessions. Error reports still reach the team. (DEV-661)
+- You can now delete your account from the screen that asks permission to use OpenAI, without agreeing first. (DEV-663)
+
+## 2026-12-11 — Build 70 (1.1.0)
+
+### App
+
+- The Invite Friends screen opens with a new line, and the FAQ no longer describes BeGifted as a beta (DEV-647).
+- A new account now opens on one conversation: BeGifted greets you by name, asks a little about you (or lets you skip), then talks through your first person, says back what it heard, and saves them. The notifications prompt comes after that, on the way to Home, instead of on top of the first screens (DEV-650).
+- Before anything you share is sent to OpenAI, BeGifted now says so and asks you to agree. People already using the app see this once, the next time they open it. (DEV-657)
+
+### Backend
+
+- The prompt for the new first-run conversation can be tried and tuned in the Prompt Playground, starting from "tell me a little about yourself" through the summary of the first person. The app screens that use it come later. (DEV-654)
+
+## 2026-12-08 — Build 69 (1.1.0)
+
+### App
+
+- The header no longer shows a BETA badge, invite messages no longer call BeGifted a beta, the Billing & Subscription screen no longer lists a price and is gone from Settings, and on iPad the app now runs as an iPhone app (DEV-645).
+
+### Backend
+
+- One account can no longer run the chat and profile-building services in a tight loop; normal use is never close to the new limits. DEV-646
+
 ## 2026-12-07 — OTA (runtime 1.0.6)
 
 ### App
