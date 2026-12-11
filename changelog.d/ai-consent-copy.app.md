@@ -1,0 +1,1 @@
+- The permission screen shown before anything is sent to OpenAI now reads "Before we begin", says plainly what is shared and why, notes that OpenAI does not train on it, and agrees with "Agree & continue".
