@@ -28,7 +28,6 @@ import {
 } from "../../../lib/constants";
 import { useAuth } from "../../../hooks/use-auth";
 import { readPickedImage } from "../../../lib/picked-image";
-import { clearUnfinishedPeople } from "../../../lib/pending-contact-queue";
 import { useKeyboardHeight } from "../../../hooks/use-keyboard-height";
 import { useProfile } from "../../../hooks/use-profile";
 import { useUpdateProfile } from "../../../hooks/use-profile-mutations";
@@ -37,7 +36,6 @@ import Avatar, { deriveUserInitials } from "../../../components/Avatar";
 import StateDropdown from "../../../components/settings/StateDropdown";
 import { invokeWithRetry } from "../../../lib/edge-retry";
 import { supabase } from "../../../lib/supabase";
-import { appleAuthorizationCodeForDeletion } from "../../../lib/social-auth";
 import { Colors } from "../../../lib/colors";
 import { Typography } from "../../../lib/typography";
 import {
@@ -48,6 +46,7 @@ import {
 } from "../../../utils/birthday";
 import { Spacing } from "../../../lib/spacing";
 import GradientBackground from "../../../components/GradientBackground";
+import DeleteAccountDialog from "../../../components/DeleteAccountDialog";
 import StateMessage from "../../../components/StateMessage";
 import { StateCopy } from "../../../lib/state-copy";
 import { joinName, nameColumns, splitFullName } from "../../../lib/name-parts";
@@ -94,7 +93,6 @@ export default function ProfileSettings() {
   const [saveState, setSaveState] = useState<SaveState>("idle");
 
   const [confirmDeleteVisible, setConfirmDeleteVisible] = useState(false);
-  const [deleting, setDeleting] = useState(false);
 
   const [passwordDialogVisible, setPasswordDialogVisible] = useState(false);
   const keyboardHeight = useKeyboardHeight();
@@ -151,43 +149,6 @@ export default function ProfileSettings() {
       showSnackbar(StateCopy.saveFailed("your photo"));
     } finally {
       setUploadingPhoto(false);
-    }
-  }
-
-  async function handleDeleteAccount() {
-    setDeleting(true);
-    try {
-      const appleAuthorizationCode = await appleAuthorizationCodeForDeletion();
-      const { error } = await supabase.functions.invoke("delete-account", {
-        method: "POST",
-        body: appleAuthorizationCode
-          ? { apple_authorization_code: appleAuthorizationCode }
-          : {},
-      });
-      if (error) throw error;
-
-      setConfirmDeleteVisible(false);
-      // Unfinished contacts live only on the device, so the server delete
-      // can't reach them.
-      if (user) await clearUnfinishedPeople(user.id);
-      // The account is gone; drop the local session and return to landing.
-      await supabase.auth.signOut({ scope: "local" });
-      router.replace("/");
-      showSnackbar("Your account has been deleted.");
-    } catch (err) {
-      setConfirmDeleteVisible(false);
-      // Dismissing Apple's re-authorization sheet is a change of mind, not a
-      // failure.
-      if (
-        err instanceof Error &&
-        "code" in err &&
-        err.code === "ERR_REQUEST_CANCELED"
-      ) {
-        return;
-      }
-      showSnackbar(StateCopy.deleteFailed("your account"));
-    } finally {
-      setDeleting(false);
     }
   }
 
@@ -647,33 +608,11 @@ export default function ProfileSettings() {
           </Dialog.Actions>
         </Dialog>
 
-        <Dialog
+        <DeleteAccountDialog
           visible={confirmDeleteVisible}
-          onDismiss={() => !deleting && setConfirmDeleteVisible(false)}
-          style={styles.dialog}
-        >
-          <Dialog.Title>Delete your account?</Dialog.Title>
-          <Dialog.Content>
-            <Text variant="bodyMedium">
-              Deleting your account will remove your saved people, occasions,
-              preferences, feedback, and reminders, so BeGifted will no longer
-              be able to help with future gifting moments.
-            </Text>
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button onPress={() => setConfirmDeleteVisible(false)}>
-              Keep my account
-            </Button>
-            <Button
-              textColor={Colors.brand.destructiveRed}
-              onPress={handleDeleteAccount}
-              loading={deleting}
-              disabled={deleting}
-            >
-              Delete my account
-            </Button>
-          </Dialog.Actions>
-        </Dialog>
+          onDismiss={() => setConfirmDeleteVisible(false)}
+          userId={user?.id}
+        />
       </Portal>
     </KeyboardAvoidingView>
   );

@@ -8,6 +8,8 @@ import BrandMark from "../components/BrandMark";
 import BrandWordmark from "../components/BrandWordmark";
 import { PrimaryCta } from "../components/PrimaryCta";
 import LinkFallbackSnackbar from "../components/LinkFallbackSnackbar";
+import DeleteAccountDialog from "../components/DeleteAccountDialog";
+import { useAuth } from "../hooks/use-auth";
 import { useOpenLinkWithFallback } from "../hooks/use-open-link-with-fallback";
 import {
   AI_CONSENT_METHOD,
@@ -31,6 +33,8 @@ export default function AiConsent() {
   const insets = useSafeAreaInsets();
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [confirmDeleteVisible, setConfirmDeleteVisible] = useState(false);
+  const { user } = useAuth();
   const { open, failedUrl, copyFailedLink, dismiss } =
     useOpenLinkWithFallback();
 
@@ -102,6 +106,14 @@ export default function AiConsent() {
         >
           Sign out
         </Button>
+        <Button
+          mode="text"
+          onPress={() => setConfirmDeleteVisible(true)}
+          disabled={saving}
+          textColor={Colors.brand.destructiveRed}
+        >
+          Delete my account
+        </Button>
       </View>
 
       <Portal>
@@ -112,6 +124,11 @@ export default function AiConsent() {
         >
           That didn’t save. Try again.
         </Snackbar>
+        <DeleteAccountDialog
+          visible={confirmDeleteVisible}
+          onDismiss={() => setConfirmDeleteVisible(false)}
+          userId={user?.id}
+        />
       </Portal>
       <LinkFallbackSnackbar
         visible={failedUrl !== null}
