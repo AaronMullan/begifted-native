@@ -79,7 +79,9 @@ const DeleteAccountDialog: React.FC<Props> = ({
         </Text>
       </Dialog.Content>
       <Dialog.Actions>
-        <Button onPress={onDismiss}>Keep my account</Button>
+        <Button onPress={onDismiss} disabled={deleting}>
+          Keep my account
+        </Button>
         <Button
           textColor={Colors.brand.destructiveRed}
           onPress={() => void handleDeleteAccount()}
