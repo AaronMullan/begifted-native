@@ -70,30 +70,35 @@ export default function AiConsent() {
         </View>
         <View style={styles.copy}>
           <Text style={styles.title} accessibilityRole="header">
-            Before we start
+            Before we begin
           </Text>
           <Text style={styles.body}>
-            BeGifted uses OpenAI to hold our conversations and find gift ideas.
-            What you tell BeGifted about yourself and the people you give to,
-            such as names, dates, interests, notes and budget, is sent to OpenAI
-            to do that.
+            BeGifted gets to know the people in your life so it can find gifts
+            that feel right for them.
           </Text>
           <Text style={styles.body}>
-            You can change or remove what you’ve shared at any time. The{" "}
+            To do that, we send the details you choose to share—such as names,
+            dates, interests, notes and gift budgets—to OpenAI, which helps us
+            understand them and find gift ideas.
+          </Text>
+          <Text style={styles.body}>
+            OpenAI does not use this information to train its models. You can
+            update your information or delete your BeGifted account. You can
+            learn more in our{" "}
             <Text
               style={styles.link}
               onPress={() => void open(PRIVACY_POLICY_URL)}
               accessibilityRole="link"
             >
               Privacy Policy
-            </Text>{" "}
-            explains the rest.
+            </Text>
+            .
           </Text>
         </View>
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: insets.bottom + 24 }]}>
         <PrimaryCta
-          label="I agree"
+          label="Agree & continue"
           onPress={() => void agree()}
           state={saving ? "loading" : "idle"}
           fullWidth
