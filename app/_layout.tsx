@@ -66,10 +66,7 @@ Sentry.init({
   environment: __DEV__ ? "development" : "production",
   sendDefaultPii: true,
   enableLogs: true,
-  replaysSessionSampleRate: 0.1,
-  replaysOnErrorSampleRate: 1,
   integrations: [
-    Sentry.mobileReplayIntegration(),
     // Bug-report widget. Friendly copy for non-technical users; lets them
     // attach a screenshot and prefills name/email from the signed-in Sentry
     // user so there's one less thing to type.
