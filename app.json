@@ -14,7 +14,6 @@
       "usesAppleSignIn": true,
       "infoPlist": {
         "NSContactsUsageDescription": "This app would like to access your contacts to help you import gift recipients.",
-        "NSPhotoLibraryUsageDescription": "BeGifted needs access to your photos so you can attach a screenshot to a bug report.",
         "ITSAppUsesNonExemptEncryption": false
       },
       "associatedDomains": ["applinks:begifted.vercel.app"]
@@ -51,7 +50,9 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "BeGifted needs access to your photos so you can attach a screenshot to a bug report."
+          "photosPermission": "BeGifted uses the photos you choose for your profile picture, for pictures of the people you give to, and for screenshots you attach to bug reports.",
+          "cameraPermission": false,
+          "microphonePermission": false
         }
       ],
       [
