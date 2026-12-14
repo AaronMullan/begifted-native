@@ -6,6 +6,7 @@ import { BlurView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Colors } from "../lib/colors";
 import { interceptLeave } from "../lib/leave-guard";
+import { useAuth } from "../hooks/use-auth";
 import { Spacing } from "../lib/spacing";
 import { FontFamily, Typography } from "../lib/typography";
 import { INVITE_PATH } from "./open/InviteLinkPreview";
@@ -41,6 +42,7 @@ export default function BottomNav() {
   const pathname = usePathname();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { user } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [chooserVisible, setChooserVisible] = useState(false);
   const addMomentRef = useRef<AddMomentFlowHandle | null>(null);
@@ -137,37 +139,45 @@ export default function BottomNav() {
           </View>
         </View>
 
-        <View style={[styles.shadow, styles.circleWrap]}>
-          <Pressable
-            onPress={() => setMenuOpen(true)}
-            accessibilityRole="button"
-            accessibilityLabel="Add a person or a moment"
-            style={[styles.circleShape, styles.circle]}
-          >
-            <BlurView
-              intensity={20}
-              tint="light"
-              experimentalBlurMethod="dimezisBlurView"
-              style={StyleSheet.absoluteFill}
-            />
-            <View style={[StyleSheet.absoluteFill, styles.glass]} />
-            <PlusIcon color={Colors.brand.darkTeal} />
-          </Pressable>
-        </View>
+        {/* Adding needs an account: signed out, the + would open flows that
+            write to one. */}
+        {user && (
+          <View style={[styles.shadow, styles.circleWrap]}>
+            <Pressable
+              onPress={() => setMenuOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Add a person or a moment"
+              style={[styles.circleShape, styles.circle]}
+            >
+              <BlurView
+                intensity={20}
+                tint="light"
+                experimentalBlurMethod="dimezisBlurView"
+                style={StyleSheet.absoluteFill}
+              />
+              <View style={[StyleSheet.absoluteFill, styles.glass]} />
+              <PlusIcon color={Colors.brand.darkTeal} />
+            </Pressable>
+          </View>
+        )}
       </View>
 
-      <AddMenu
-        visible={menuOpen}
-        navBottom={navBottom}
-        onClose={() => setMenuOpen(false)}
-        onAddPerson={handleAddPerson}
-        onAddMoment={handleAddMoment}
-      />
-      <AddPersonFlow
-        chooserVisible={chooserVisible}
-        onCloseChooser={() => setChooserVisible(false)}
-      />
-      <AddMomentFlow handleRef={addMomentRef} onNoPeople={startAddPerson} />
+      {user && (
+        <>
+          <AddMenu
+            visible={menuOpen}
+            navBottom={navBottom}
+            onClose={() => setMenuOpen(false)}
+            onAddPerson={handleAddPerson}
+            onAddMoment={handleAddMoment}
+          />
+          <AddPersonFlow
+            chooserVisible={chooserVisible}
+            onCloseChooser={() => setChooserVisible(false)}
+          />
+          <AddMomentFlow handleRef={addMomentRef} onNoPeople={startAddPerson} />
+        </>
+      )}
     </View>
   );
 }
