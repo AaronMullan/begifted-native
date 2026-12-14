@@ -1,0 +1,175 @@
+import {
+  ideasForOccasion,
+  isFulfilledThisCycle,
+  pickHomeMessage,
+} from "../home-message";
+import type { OccasionIdeas } from "../home-message";
+import type { DatedOccasion } from "../home-occasions";
+import type { GiftSuggestion } from "../../types/recipient";
+
+function isoInDays(days: number): string {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + days);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function occasion(id: string, days: number, extra = {}): DatedOccasion {
+  return {
+    id,
+    date: isoInDays(days),
+    occasion_type: "birthday",
+    recipient_id: `r-${id}`,
+    is_annual: true,
+    ...extra,
+  };
+}
+
+function daysAgo(days: number): string {
+  return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+}
+
+const ready = (count: number, newestAt = "2026-12-01T00:00:00Z") =>
+  ({ count, thumbnails: [], newestAt }) satisfies OccasionIdeas;
+
+describe("ideasForOccasion", () => {
+  const gift = (
+    id: string,
+    occasionId: string,
+    active: boolean,
+    at: string,
+    image?: string
+  ) =>
+    ({
+      id,
+      recipient_id: "r",
+      title: id,
+      generated_at: at,
+      occasion_id: occasionId,
+      image_url: image,
+      active_in_recipient: active,
+      active_in_occasion: active,
+    }) as GiftSuggestion;
+
+  it("counts only the occasion's active ideas, newest first", () => {
+    const newest = daysAgo(1);
+    const ideas = ideasForOccasion(
+      [
+        gift("a", "o1", true, daysAgo(3), "a.jpg"),
+        gift("b", "o1", true, newest, "b.jpg"),
+        gift("c", "o1", false, daysAgo(0), "c.jpg"),
+        gift("d", "o2", true, daysAgo(0), "d.jpg"),
+        gift("e", "o1", true, daysAgo(2)),
+      ],
+      occasion("o1", 10)
+    );
+    expect(ideas).toEqual({
+      count: 3,
+      thumbnails: ["b.jpg", "a.jpg"],
+      newestAt: newest,
+    });
+  });
+
+  it("leaves out last year's set for an annual occasion", () => {
+    const ideas = ideasForOccasion(
+      [
+        gift("old", "o1", true, daysAgo(200)),
+        gift("new", "o1", true, daysAgo(1)),
+      ],
+      occasion("o1", 189)
+    );
+    expect(ideas.count).toBe(1);
+    expect(
+      ideasForOccasion(
+        [gift("old", "o1", true, daysAgo(200))],
+        occasion("o1", 189, { is_annual: false })
+      ).count
+    ).toBe(1);
+  });
+});
+
+describe("pickHomeMessage", () => {
+  it("stays quiet when no later occasion has ideas", () => {
+    expect(
+      pickHomeMessage({
+        occasions: [occasion("o1", 14)],
+        ideasByOccasion: new Map([["o1", ready(0)]]),
+        dismissed: new Set(),
+      })
+    ).toBeNull();
+  });
+
+  it("picks the earliest occasion with ideas", () => {
+    const message = pickHomeMessage({
+      occasions: [occasion("o1", 10), occasion("o2", 14), occasion("o3", 17)],
+      ideasByOccasion: new Map([
+        ["o2", ready(3)],
+        ["o3", ready(3)],
+      ]),
+      dismissed: new Set(),
+    });
+    expect(message?.occasion.id).toBe("o2");
+    expect(message?.kind).toBe("ideas");
+  });
+
+  it("calls an occasion within a week 'almost here'", () => {
+    const message = pickHomeMessage({
+      occasions: [occasion("o1", 4)],
+      ideasByOccasion: new Map([["o1", ready(3)]]),
+      dismissed: new Set(),
+    });
+    expect(message?.kind).toBe("occasion");
+  });
+
+  it("skips an update the user already opened, but not a refreshed set", () => {
+    const first = pickHomeMessage({
+      occasions: [occasion("o1", 14)],
+      ideasByOccasion: new Map([["o1", ready(3, "2026-12-01")]]),
+      dismissed: new Set(),
+    });
+    const dismissed = new Set([first!.key]);
+    expect(
+      pickHomeMessage({
+        occasions: [occasion("o1", 14)],
+        ideasByOccasion: new Map([["o1", ready(3, "2026-12-01")]]),
+        dismissed,
+      })
+    ).toBeNull();
+    expect(
+      pickHomeMessage({
+        occasions: [occasion("o1", 14)],
+        ideasByOccasion: new Map([["o1", ready(3, "2026-12-09")]]),
+        dismissed,
+      })?.occasion.id
+    ).toBe("o1");
+  });
+
+  it("skips an occasion whose gift was chosen this year", () => {
+    const chosen = occasion("o1", 14, {
+      fulfilled_at: new Date().toISOString(),
+    });
+    expect(isFulfilledThisCycle(chosen)).toBe(true);
+    expect(
+      pickHomeMessage({
+        occasions: [chosen, occasion("o2", 20)],
+        ideasByOccasion: new Map([
+          ["o1", ready(3)],
+          ["o2", ready(2)],
+        ]),
+        dismissed: new Set(),
+      })?.occasion.id
+    ).toBe("o2");
+  });
+
+  it("ignores last year's chosen gift on an annual occasion", () => {
+    const lastYear = new Date();
+    lastYear.setFullYear(lastYear.getFullYear() - 1);
+    lastYear.setDate(lastYear.getDate() - 10);
+    expect(
+      isFulfilledThisCycle(
+        occasion("o1", 14, { fulfilled_at: lastYear.toISOString() })
+      )
+    ).toBe(false);
+  });
+});

@@ -5,9 +5,10 @@
 // Header height to account for when positioning content
 export const HEADER_HEIGHT = 120;
 
-// Approximate height of the bottom navigation bar (including padding)
-// Used to add bottom padding to scrollable content so it isn't obscured
-export const BOTTOM_NAV_HEIGHT = 80;
+// Screen-bottom area the floating nav covers on a phone with a home indicator
+// (pill height plus its offset from the edge; see components/nav/nav-geometry).
+// Scrollable content pads by this so its end clears the nav.
+export const BOTTOM_NAV_HEIGHT = 95;
 
 // Minimum gap between a CTA (or drawer edge) and the top of the software
 // keyboard when it is open. Feed it to KeyboardAvoidingView's

@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useRouter } from "expo-router";
 import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
@@ -10,8 +9,6 @@ import { StateCopy } from "../../../lib/state-copy";
 import ContactFileImport from "../../../components/ContactFileImport";
 import ContactPicker from "../../../components/ContactPicker";
 import ContactsAccessIntro from "../../../components/ContactsAccessIntro";
-import AddMorePeopleButton from "../../../components/AddMorePeopleButton";
-import AddPeopleChooserModal from "../../../components/AddPeopleChooserModal";
 import ContactsImportFailedModal from "../../../components/ContactsImportFailedModal";
 import PeopleRecipientCard from "../../../components/contacts/PeopleRecipientCard";
 import UnfinishedPeopleSection from "../../../components/contacts/UnfinishedPeopleSection";
@@ -64,7 +61,6 @@ export default function Contacts() {
     deviceContacts,
     limitedAccess,
     chooseMoreContacts,
-    openAccessIntro,
     closeAccessIntro,
     closePicker,
     closeImportFailed,
@@ -74,17 +70,9 @@ export default function Contacts() {
     addSelectedContacts,
   } = useContactImportFlow();
 
-  const [chooserVisible, setChooserVisible] = useState(false);
-
   const handleAddManually = () => {
-    setChooserVisible(false);
     closeImportFailed();
     router.push("/contacts/add");
-  };
-
-  const handleImportPress = () => {
-    setChooserVisible(false);
-    openAccessIntro();
   };
 
   if (!user) {
@@ -116,8 +104,6 @@ export default function Contacts() {
               moments that matter.
             </Text>
           </View>
-
-          <AddMorePeopleButton onPress={() => setChooserVisible(true)} />
 
           {Platform.OS === "web" && (
             <ContactFileImport onImport={importFromFile} />
@@ -175,13 +161,6 @@ export default function Contacts() {
           )}
         </View>
 
-        <AddPeopleChooserModal
-          visible={chooserVisible}
-          onClose={() => setChooserVisible(false)}
-          onImportPress={handleImportPress}
-          onAddManuallyPress={handleAddManually}
-          importDisabled={contactsLoading}
-        />
         <ContactsAccessIntro
           visible={accessIntroVisible}
           onContinue={continueWithAccess}

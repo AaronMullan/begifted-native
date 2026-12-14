@@ -10,7 +10,7 @@ export type HomeOccasionGroups = {
 };
 
 const HERO_COUNT = 1;
-const NEXT_UP_COUNT = 4;
+const NEXT_UP_COUNT = 2;
 
 /**
  * Split upcoming occasions into the three Home page sections.

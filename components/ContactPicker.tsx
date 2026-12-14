@@ -8,7 +8,7 @@ import {
   BottomSheetTextInput,
 } from "@gorhom/bottom-sheet";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { NAV_CONTENT_HEIGHT } from "@/components/BottomNav";
+import { navClearance } from "@/components/nav/nav-geometry";
 import { Colors } from "../lib/colors";
 import { Typography } from "../lib/typography";
 import type { DeviceContact } from "../hooks/use-device-contacts";
@@ -116,8 +116,7 @@ export default function ContactPicker({
         if (index >= 0) openedRef.current = true;
       }}
       onDismiss={handleDismiss}
-      // Total nav height = content height + home-indicator inset.
-      bottomInset={NAV_CONTENT_HEIGHT + Math.max(insets.bottom, 0)}
+      bottomInset={navClearance(insets.bottom)}
       keyboardBehavior="interactive"
       keyboardBlurBehavior="restore"
       android_keyboardInputMode="adjustResize"

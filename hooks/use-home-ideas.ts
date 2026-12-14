@@ -1,0 +1,37 @@
+import { useQueries } from "@tanstack/react-query";
+import { queryKeys } from "../lib/query-keys";
+import { STALE_TIME_SHORT_MS } from "../lib/query-defaults";
+import { fetchGiftSuggestions } from "../lib/api";
+import type { DatedOccasion } from "../utils/home-occasions";
+import { ideasForOccasion } from "../utils/home-message";
+import type { OccasionIdeas } from "../utils/home-message";
+
+/**
+ * Each occasion's ready ideas, read through the same per-recipient
+ * suggestions query the Gift Ideas list uses, so Home's count and the list
+ * agree. An occasion whose recipient hasn't loaded yet is absent from the map.
+ */
+export function useHomeIdeas(
+  occasions: DatedOccasion[]
+): Map<string, OccasionIdeas> {
+  const recipientIds = [...new Set(occasions.map((o) => o.recipient_id))];
+  const results = useQueries({
+    queries: recipientIds.map((recipientId) => ({
+      queryKey: queryKeys.giftSuggestions(recipientId),
+      queryFn: () => fetchGiftSuggestions(recipientId),
+      staleTime: STALE_TIME_SHORT_MS,
+    })),
+  });
+
+  const byRecipient = new Map(
+    recipientIds.map((id, i) => [id, results[i]?.data] as const)
+  );
+  const ideas = new Map<string, OccasionIdeas>();
+  for (const occasion of occasions) {
+    const data = byRecipient.get(occasion.recipient_id);
+    if (data) {
+      ideas.set(occasion.id, ideasForOccasion(data.suggestions, occasion));
+    }
+  }
+  return ideas;
+}

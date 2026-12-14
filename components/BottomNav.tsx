@@ -1,56 +1,45 @@
-import { View, StyleSheet, Pressable } from "react-native";
+import { useRef, useState } from "react";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
-import { Link, usePathname } from "expo-router";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Link, usePathname, useRouter } from "expo-router";
+import { BlurView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Colors } from "../lib/colors";
 import { interceptLeave } from "../lib/leave-guard";
-import { Typography } from "../lib/typography";
+import { Spacing } from "../lib/spacing";
+import { FontFamily, Typography } from "../lib/typography";
 import { INVITE_PATH } from "./open/InviteLinkPreview";
+import AddPersonFlow from "./AddPersonFlow";
+import AddMomentFlow from "./AddMomentFlow";
+import type { AddMomentFlowHandle } from "./AddMomentFlow";
+import AddMenu from "./nav/AddMenu";
+import { HomeIcon, MomentsIcon, PeopleIcon, PlusIcon } from "./nav/NavIcons";
+import { NAV_PILL_HEIGHT, navBottomOffset } from "./nav/nav-geometry";
 
-// Glyphs are matched to the "Footer Navigation" design frame: an outlined house,
-// a filled group (front figure + one behind), and an outlined month calendar.
-// All three are MaterialCommunityIcons — MaterialIcons "group"/"people" render
-// as two equal figures and its "calendar-month" is filled, neither matching the
-// frame.
 type NavItem = {
   key: "dashboard" | "people" | "moments";
   label: string;
   href: "/dashboard" | "/contacts" | "/calendar";
-  icon: keyof typeof MaterialCommunityIcons.glyphMap;
+  Icon: React.FC<{ color: string }>;
 };
 
-/** Base height of the nav bar, excluding the home-indicator safe-area inset.
- * Total nav height = this + the bottom inset; the icons are centered within
- * that total (see the container style). Exported so overlays like the Past
- * Gifts drawer can pin flush above the nav: their bottom offset is this plus
- * the same safe-area inset. */
-export const NAV_CONTENT_HEIGHT = 35;
-
 const NAV_ITEMS: NavItem[] = [
-  {
-    key: "dashboard",
-    label: "Home",
-    icon: "home-outline",
-    href: "/dashboard",
-  },
-  {
-    key: "people",
-    label: "People",
-    icon: "account-multiple",
-    href: "/contacts",
-  },
-  {
-    key: "moments",
-    label: "Moments",
-    icon: "calendar-month-outline",
-    href: "/calendar",
-  },
+  { key: "dashboard", label: "Home", href: "/dashboard", Icon: HomeIcon },
+  { key: "people", label: "People", href: "/contacts", Icon: PeopleIcon },
+  { key: "moments", label: "Moments", href: "/calendar", Icon: MomentsIcon },
 ];
 
+/**
+ * Floating pill nav with the + beside it (Figma 7148:11235). The + is the one
+ * place to add a person or a moment, on every tab.
+ */
 export default function BottomNav() {
   const pathname = usePathname();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [chooserVisible, setChooserVisible] = useState(false);
+  const addMomentRef = useRef<AddMomentFlowHandle | null>(null);
 
   // Hide on admin, onboarding and AI consent, pre-auth intro/verify routes, and the invite
   // landing page a friend without the app sees. The tab bar on /verify-email
@@ -67,54 +56,110 @@ export default function BottomNav() {
     return null;
   }
 
+  const navBottom = navBottomOffset(insets.bottom);
+
+  // Both choices leave the current screen, so an in-progress flow (the batch
+  // add queue) gets its leave confirmation first.
+  const handleAddPerson = () => {
+    if (interceptLeave("/contacts/add")) return;
+    // expo-contacts isn't available on web, so there is nothing to choose.
+    if (Platform.OS === "web") {
+      router.push("/contacts/add");
+      return;
+    }
+    setChooserVisible(true);
+  };
+
+  const handleAddMoment = () => {
+    if (interceptLeave("/calendar")) return;
+    addMomentRef.current?.start();
+  };
+
   return (
-    <View pointerEvents="box-none" style={styles.root}>
-      <View
-        style={[
-          styles.container,
-          // Reserve the home-indicator safe area as part of the bar's total
-          // height (rather than as bottom padding) so the icons center in the
-          // whole teal band instead of sitting in the top NAV_CONTENT_HEIGHT
-          // with the inset pooled as empty space below — while still clearing
-          // the home-indicator pill.
-          { minHeight: NAV_CONTENT_HEIGHT + Math.max(insets.bottom, 12) },
-        ]}
-      >
-        <View style={styles.navContent}>
-          {NAV_ITEMS.map((item) => {
-            const isActive = isRouteActive(item, pathname);
-            const tint = isActive ? Colors.brand.darkTeal : Colors.white;
-            return (
-              <Link
-                key={item.key}
-                href={item.href}
-                asChild
-                onPress={(e) => {
-                  if (interceptLeave(item.href)) e.preventDefault();
-                }}
-              >
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: isActive }}
-                  style={styles.navItem}
+    <View pointerEvents="box-none" style={[styles.root, { bottom: navBottom }]}>
+      <View pointerEvents="box-none" style={styles.row}>
+        <View style={[styles.shadow, styles.pillWrap]}>
+          <View style={[styles.pillShape, styles.pill]}>
+            <BlurView
+              intensity={20}
+              tint="light"
+              experimentalBlurMethod="dimezisBlurView"
+              style={StyleSheet.absoluteFill}
+            />
+            <View style={[StyleSheet.absoluteFill, styles.glass]} />
+            {NAV_ITEMS.map((item) => {
+              const isActive = isRouteActive(item, pathname);
+              const tint = isActive
+                ? Colors.brand.darkTeal
+                : Colors.brand.mediumTeal;
+              return (
+                <Link
+                  key={item.key}
+                  href={item.href}
+                  asChild
+                  onPress={(e) => {
+                    if (interceptLeave(item.href)) e.preventDefault();
+                  }}
                 >
-                  <MaterialCommunityIcons
-                    name={item.icon}
-                    size={24}
-                    color={tint}
-                  />
-                  <Text
-                    variant="labelSmall"
-                    style={[styles.label, { color: tint }]}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isActive }}
+                    // Link's asChild Slot rejects a style array.
+                    style={StyleSheet.flatten([
+                      styles.tab,
+                      isActive && styles.tabActive,
+                    ])}
                   >
-                    {item.label}
-                  </Text>
-                </Pressable>
-              </Link>
-            );
-          })}
+                    <View style={styles.iconSlot}>
+                      <item.Icon color={tint} />
+                    </View>
+                    <Text
+                      style={[
+                        styles.label,
+                        isActive && styles.labelActive,
+                        { color: tint },
+                      ]}
+                    >
+                      {item.label}
+                    </Text>
+                  </Pressable>
+                </Link>
+              );
+            })}
+          </View>
+        </View>
+
+        <View style={[styles.shadow, styles.circleWrap]}>
+          <Pressable
+            onPress={() => setMenuOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Add a person or a moment"
+            style={[styles.circleShape, styles.circle]}
+          >
+            <BlurView
+              intensity={20}
+              tint="light"
+              experimentalBlurMethod="dimezisBlurView"
+              style={StyleSheet.absoluteFill}
+            />
+            <View style={[StyleSheet.absoluteFill, styles.glass]} />
+            <PlusIcon color={Colors.brand.darkTeal} />
+          </Pressable>
         </View>
       </View>
+
+      <AddMenu
+        visible={menuOpen}
+        navBottom={navBottom}
+        onClose={() => setMenuOpen(false)}
+        onAddPerson={handleAddPerson}
+        onAddMoment={handleAddMoment}
+      />
+      <AddPersonFlow
+        chooserVisible={chooserVisible}
+        onCloseChooser={() => setChooserVisible(false)}
+      />
+      <AddMomentFlow handleRef={addMomentRef} />
     </View>
   );
 }
@@ -136,39 +181,89 @@ function isRouteActive(item: NavItem, pathname: string) {
   return false;
 }
 
+// "tab bar" and "context circle · + add": white at 68% over a 20pt background
+// blur, a 70% white hairline, and a soft teal shadow.
 const styles = StyleSheet.create({
   root: {
     position: "absolute",
     left: 0,
     right: 0,
-    bottom: 0,
   },
-  container: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "rgba(255,255,255,0.15)",
-    backgroundColor: Colors.brand.mediumTeal,
-    // Center the nav row vertically in the full bar height (base + safe area).
-    justifyContent: "center",
-  },
-  navContent: {
-    // The row grows with the content, so a label scaled up at large Dynamic
-    // Type isn't clipped; the container's minHeight reserves the base + inset
-    // and centers this row within it.
+  row: {
     maxWidth: 800,
     width: "100%",
     alignSelf: "center",
     flexDirection: "row",
-    justifyContent: "space-around",
-    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: Spacing.screenGutter,
   },
-  navItem: {
+  shadow: {
+    shadowColor: "rgb(26,51,64)",
+    shadowOpacity: 0.14,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
+  },
+  pillWrap: {
+    flex: 1,
+    borderRadius: 34,
+  },
+  pillShape: {
+    borderRadius: 34,
+    overflow: "hidden",
+  },
+  pill: {
+    flexGrow: 1,
+    // The row grows with the content, so a label scaled up at large Dynamic
+    // Type isn't clipped.
+    minHeight: NAV_PILL_HEIGHT,
+    flexDirection: "row",
+    gap: 4,
+    padding: 6,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.7)",
+  },
+  glass: {
+    backgroundColor: "rgba(255,255,255,0.68)",
+  },
+  tab: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    gap: 2,
+    gap: 3,
+    paddingTop: 8,
+    paddingBottom: 7,
+    borderRadius: 28,
+  },
+  tabActive: {
+    backgroundColor: "rgba(26,68,83,0.10)",
+  },
+  iconSlot: {
+    width: 22,
+    height: 20,
+    alignItems: "center",
+    justifyContent: "center",
   },
   label: {
-    ...Typography.navLabel,
-    letterSpacing: 0.2,
+    ...Typography.navTabLabel,
+  },
+  labelActive: {
+    fontFamily: FontFamily.sans.semibold,
+  },
+  circleShape: {
+    borderRadius: NAV_PILL_HEIGHT / 2,
+    overflow: "hidden",
+  },
+  circleWrap: {
+    alignSelf: "flex-end",
+    borderRadius: NAV_PILL_HEIGHT / 2,
+  },
+  circle: {
+    width: NAV_PILL_HEIGHT,
+    height: NAV_PILL_HEIGHT,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.7)",
   },
 });

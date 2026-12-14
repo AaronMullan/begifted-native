@@ -1,16 +1,27 @@
-import { useState } from "react";
-import { Platform, View } from "react-native";
+import { View } from "react-native";
 import { useRouter } from "expo-router";
-import AddMorePeopleButton from "../AddMorePeopleButton";
-import AddPeopleChooserModal from "../AddPeopleChooserModal";
-import ContactPicker from "../ContactPicker";
-import ContactsAccessIntro from "../ContactsAccessIntro";
-import ContactsImportFailedModal from "../ContactsImportFailedModal";
-import { useContactImportFlow } from "../../hooks/use-contact-import-flow";
+import AddPeopleChooserModal from "./AddPeopleChooserModal";
+import ContactPicker from "./ContactPicker";
+import ContactsAccessIntro from "./ContactsAccessIntro";
+import ContactsImportFailedModal from "./ContactsImportFailedModal";
+import { useContactImportFlow } from "../hooks/use-contact-import-flow";
 
-export default function AddPeopleTile() {
+type AddPersonFlowProps = {
+  chooserVisible: boolean;
+  onCloseChooser: () => void;
+};
+
+/**
+ * The "Add a person" chooser (import from contacts, or add manually) and the
+ * contacts-import modals it leads to. The opener owns `chooserVisible`; on web,
+ * where expo-contacts is unavailable, openers push /contacts/add directly
+ * instead of showing the chooser.
+ */
+const AddPersonFlow: React.FC<AddPersonFlowProps> = ({
+  chooserVisible,
+  onCloseChooser,
+}) => {
   const router = useRouter();
-  const [chooserVisible, setChooserVisible] = useState(false);
   const {
     contactsLoading,
     pickerVisible,
@@ -31,39 +42,25 @@ export default function AddPeopleTile() {
   } = useContactImportFlow();
 
   const goToAddManually = () => {
-    setChooserVisible(false);
+    onCloseChooser();
     closeImportFailed();
     router.push("/contacts/add");
   };
 
-  const handlePress = () => {
-    // expo-contacts isn't available on web; keep the existing direct push so
-    // web users still get to the manual flow (the People tab is where the
-    // ContactFileImport path lives).
-    if (Platform.OS === "web") {
-      router.push("/contacts/add");
-      return;
-    }
-    setChooserVisible(true);
-  };
-
   const handleImportPress = () => {
-    setChooserVisible(false);
+    onCloseChooser();
     openAccessIntro();
   };
 
   return (
     <View>
-      <AddMorePeopleButton onPress={handlePress} />
-
       <AddPeopleChooserModal
         visible={chooserVisible}
-        onClose={() => setChooserVisible(false)}
+        onClose={onCloseChooser}
         onImportPress={handleImportPress}
         onAddManuallyPress={goToAddManually}
         importDisabled={contactsLoading}
       />
-
       <ContactsAccessIntro
         visible={accessIntroVisible}
         onContinue={continueWithAccess}
@@ -87,4 +84,6 @@ export default function AddPeopleTile() {
       />
     </View>
   );
-}
+};
+
+export default AddPersonFlow;
