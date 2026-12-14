@@ -52,9 +52,3 @@ async function deleteCustomer(
     throw new Error(`Stripe ${unconfigured} secret key is not configured`);
   }
 }
-
-// An exact, case-insensitive match for PostgREST's ilike: `_` is common in
-// emails and would otherwise match any character.
-export function ilikeExact(value: string): string {
-  return value.replace(/[\\%_]/g, (c) => `\\${c}`);
-}

@@ -1,5 +1,5 @@
 import { assertEquals, assertRejects } from "jsr:@std/assert@1";
-import { deleteStripeCustomers, ilikeExact } from "./stripe.ts";
+import { deleteStripeCustomers } from "./stripe.ts";
 
 type Call = { url: string; key: string };
 
@@ -108,12 +108,5 @@ Deno.test("unknown mode found under the key we have: no error", async () => {
     [{ id: "cus_1", mode: null }],
     { test: "sk_test" },
     fetchFn
-  );
-});
-
-Deno.test("ilikeExact escapes pattern characters", () => {
-  assertEquals(
-    ilikeExact("first_last%1\\@x.com"),
-    "first\\_last\\%1\\\\@x.com"
   );
 });

@@ -5,11 +5,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 // @ts-ignore - Deno-style ESM import
 import { decodeJwt, importPKCS8, SignJWT } from "https://esm.sh/jose@5.9.6";
 import { internalErrorResponse } from "../_shared/error-response.ts";
-import {
-  deleteStripeCustomers,
-  ilikeExact,
-  type StripeCustomerRef,
-} from "./stripe.ts";
+import { deleteStripeCustomers, type StripeCustomerRef } from "./stripe.ts";
 
 // Permanently deletes the caller's account and all data they own (DEV-260).
 // We verify the caller's JWT, then delete with the service role using the
@@ -120,14 +116,15 @@ serve(async (req: Request) => {
       return jsonResponse({ error: "Failed to delete account" }, 500);
     }
 
-    // After the hold check: a refused delete must leave the Apple grant live.
-    await revokeAppleIfLinked(req, user);
-
+    // Before the Apple revoke: a Stripe refusal must leave the grant live.
     const stripeError = await deleteStripeData(admin, userId, user.email);
     if (stripeError) {
       console.error(`[delete-account] Stripe: ${stripeError} user=${userId}`);
       return jsonResponse({ error: "Failed to delete account" }, 500);
     }
+
+    // After the hold check: a refused delete must leave the Apple grant live.
+    await revokeAppleIfLinked(req, user);
 
     // Photos sit at public URLs, so they go before the rows that point at
     // them. Both buckets key objects by the owner's user ID.
@@ -176,9 +173,11 @@ serve(async (req: Request) => {
 
 const PHOTO_BUCKETS = ["avatars", "recipient-photos"];
 
-// The webhook links an event to a user by user_id, or leaves it unmatched with
-// only the checkout email, so both lead to the user's Stripe customers.
-// Returns an error message, or null once Stripe and the log are clean.
+// The webhook links an event to a user by user_id, or leaves it unmatched
+// (user_id null) with only the checkout email, so both lead to the user's
+// Stripe customers. A matched row with this email belongs to whichever account
+// it was matched to, which may not be this one. Returns an error message, or
+// null once Stripe and the log are clean.
 async function deleteStripeData(
   // deno-lint-ignore no-explicit-any
   admin: any,
@@ -187,89 +186,100 @@ async function deleteStripeData(
 ): Promise<string | null> {
   const { data: profile, error: profileError } = await admin
     .from("profiles")
-    .select("stripe_customer_id, stripe_subscription_id")
+    .select("stripe_customer_id")
     .eq("id", userId)
     .maybeSingle();
   if (profileError) return profileError.message;
+  const profileCustomer: string | null = profile?.stripe_customer_id ?? null;
 
-  const filters: [string, string, string][] = [["user_id", "eq", userId]];
-  if (email) filters.push(["email", "ilike", ilikeExact(email)]);
-  if (profile?.stripe_customer_id) {
-    filters.push(["stripe_customer_id", "eq", profile.stripe_customer_id]);
+  const { data: linked, error: linkedError } = await admin
+    .from("stripe_webhook_events")
+    .select("id, stripe_customer_id, livemode")
+    .eq("user_id", userId);
+  if (linkedError) return linkedError.message;
+
+  // Compared here rather than with ilike: PostgREST reads `*` in a pattern as
+  // a wildcard, and unmatched rows are few.
+  let unmatched: typeof linked = [];
+  if (email) {
+    const { data, error } = await admin
+      .from("stripe_webhook_events")
+      .select("id, stripe_customer_id, livemode, email")
+      .is("user_id", null)
+      .not("email", "is", null);
+    if (error) return error.message;
+    unmatched = (data ?? []).filter(
+      (row: { email: string }) =>
+        row.email.toLowerCase() === email.toLowerCase()
+    );
   }
 
   const customers = new Map<string, StripeCustomerRef>();
-  if (profile?.stripe_customer_id) {
-    customers.set(profile.stripe_customer_id, {
-      id: profile.stripe_customer_id,
-      mode: null,
+  if (profileCustomer) {
+    customers.set(profileCustomer, { id: profileCustomer, mode: null });
+  }
+  for (const row of [...(linked ?? []), ...unmatched]) {
+    if (!row.stripe_customer_id) continue;
+    customers.set(row.stripe_customer_id, {
+      id: row.stripe_customer_id,
+      mode: row.livemode ? "live" : "test",
     });
   }
-  for (const [column, op, value] of filters) {
+  if (profileCustomer && !customers.get(profileCustomer)?.mode) {
     const { data, error } = await admin
       .from("stripe_webhook_events")
-      .select("stripe_customer_id, livemode")
-      .filter(column, op, value)
-      .not("stripe_customer_id", "is", null);
+      .select("livemode")
+      .eq("stripe_customer_id", profileCustomer)
+      .limit(1);
     if (error) return error.message;
-    for (const row of data ?? []) {
-      customers.set(row.stripe_customer_id, {
-        id: row.stripe_customer_id,
-        mode: row.livemode ? "live" : "test",
+    if (data?.length) {
+      customers.set(profileCustomer, {
+        id: profileCustomer,
+        mode: data[0].livemode ? "live" : "test",
       });
     }
   }
-  if (customers.size === 0 && !profile?.stripe_subscription_id) {
-    return await deleteWebhookRows(admin, filters, []);
-  }
 
-  // Unlinked first: the webhook resolves a customer to a user through the
-  // profile, and the cancellation event Stripe sends must not find this
-  // account while it is still being deleted.
-  if (profile?.stripe_customer_id || profile?.stripe_subscription_id) {
+  if (customers.size > 0) {
+    // Unlinked first: the webhook resolves a customer to a user through the
+    // profile, and the cancellation event Stripe sends must not find this
+    // account while it is still being deleted. Not restored if Stripe fails:
+    // a customer that still exists is re-linked by the webhook's email
+    // fallback on its next event, and one already deleted must stay unlinked.
     const { error } = await admin
       .from("profiles")
       .update({ stripe_customer_id: null, stripe_subscription_id: null })
       .eq("id", userId);
     if (error) return error.message;
-  }
 
-  try {
-    await deleteStripeCustomers([...customers.values()], stripeKeys);
-  } catch (err) {
-    if (profile?.stripe_customer_id || profile?.stripe_subscription_id) {
-      await admin
-        .from("profiles")
-        .update({
-          stripe_customer_id: profile.stripe_customer_id,
-          stripe_subscription_id: profile.stripe_subscription_id,
-        })
-        .eq("id", userId);
+    try {
+      await deleteStripeCustomers([...customers.values()], stripeKeys);
+    } catch (err) {
+      return err instanceof Error ? err.message : String(err);
     }
-    return err instanceof Error ? err.message : String(err);
   }
 
-  return await deleteWebhookRows(admin, filters, [...customers.keys()]);
+  const rowIds = [...(linked ?? []), ...unmatched].map(
+    (row: { id: string }) => row.id
+  );
+  return await deleteWebhookRows(admin, rowIds, [...customers.keys()]);
 }
 
 async function deleteWebhookRows(
   // deno-lint-ignore no-explicit-any
   admin: any,
-  filters: [string, string, string][],
+  rowIds: string[],
   customerIds: string[]
 ): Promise<string | null> {
-  for (const [column, op, value] of filters) {
+  for (const [column, values] of [
+    ["id", rowIds],
+    ["stripe_customer_id", customerIds],
+  ] as const) {
+    if (values.length === 0) continue;
     const { error } = await admin
       .from("stripe_webhook_events")
       .delete()
-      .filter(column, op, value);
-    if (error) return error.message;
-  }
-  if (customerIds.length > 0) {
-    const { error } = await admin
-      .from("stripe_webhook_events")
-      .delete()
-      .in("stripe_customer_id", customerIds);
+      .in(column, values);
     if (error) return error.message;
   }
   return null;
