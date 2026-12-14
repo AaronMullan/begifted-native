@@ -79,10 +79,40 @@ export async function isAdmin(userId: string): Promise<boolean> {
   return !error && data?.is_admin === true;
 }
 
+export const PLAYGROUND_RECIPIENT_REFUSAL =
+  "The Playground runs only on team and test accounts' recipients.";
+
+/**
+ * Whether a recipient belongs to a team (is_admin) or test account. The
+ * Playground can send a recipient to any provider, and users' AI consent
+ * covers OpenAI only, so Playground runs are limited to these recipients. A
+ * missing row or a failed read counts as not allowed.
+ */
+export async function isPlaygroundRecipient(
+  recipientId: unknown
+): Promise<boolean> {
+  if (typeof recipientId !== "string" || !recipientId) return false;
+  const admin = createClient(supabaseUrl, supabaseServiceKey, {
+    auth: { persistSession: false },
+  });
+  const { data, error } = await admin
+    .from("recipients")
+    .select("profiles!inner(is_admin, is_test_account)")
+    .eq("id", recipientId)
+    .maybeSingle();
+  if (error || !data) return false;
+  const owner = data.profiles as unknown as {
+    is_admin: boolean | null;
+    is_test_account: boolean | null;
+  } | null;
+  return owner?.is_admin === true || owner?.is_test_account === true;
+}
+
 export function forbiddenResponse(
-  corsHeaders: Record<string, string>
+  corsHeaders: Record<string, string>,
+  message = "Forbidden"
 ): Response {
-  return new Response(JSON.stringify({ error: "Forbidden" }), {
+  return new Response(JSON.stringify({ error: message }), {
     headers: { ...corsHeaders, "Content-Type": "application/json" },
     status: 403,
   });

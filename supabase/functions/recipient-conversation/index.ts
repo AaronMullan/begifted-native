@@ -28,6 +28,8 @@ import {
 import {
   forbiddenResponse,
   isAdmin,
+  isPlaygroundRecipient,
+  PLAYGROUND_RECIPIENT_REFUSAL,
   requireUser,
 } from "../_shared/require-user.ts";
 import { enforceRateLimit } from "../_shared/rate-limit.ts";
@@ -292,6 +294,14 @@ serve(async (req) => {
             status: 400,
           }
         );
+      }
+      // A Playground run carries a recipient's stored profile to whichever
+      // provider is selected, so it must name a team or test recipient.
+      if (
+        usesPlaygroundFields &&
+        !(await isPlaygroundRecipient(requestBody.recipientId))
+      ) {
+        return forbiddenResponse(corsHeaders, PLAYGROUND_RECIPIENT_REFUSAL);
       }
       const result = await recommendOccasions(
         data,

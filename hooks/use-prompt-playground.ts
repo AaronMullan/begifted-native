@@ -516,6 +516,9 @@ export function usePromptPlayground(userId: string) {
           {
             body: {
               action: "recommend_occasions",
+              // The function refuses a Playground run unless this names a
+              // team or test account's recipient.
+              recipientId: recipient.id,
               extractedData: {
                 name: recipient.name,
                 relationship_type: recipient.relationship_type,
