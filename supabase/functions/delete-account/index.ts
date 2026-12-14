@@ -5,6 +5,11 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 // @ts-ignore - Deno-style ESM import
 import { decodeJwt, importPKCS8, SignJWT } from "https://esm.sh/jose@5.9.6";
 import { internalErrorResponse } from "../_shared/error-response.ts";
+import {
+  deleteStripeCustomers,
+  ilikeExact,
+  type StripeCustomerRef,
+} from "./stripe.ts";
 
 // Permanently deletes the caller's account and all data they own (DEV-260).
 // We verify the caller's JWT, then delete with the service role using the
@@ -29,6 +34,12 @@ import { internalErrorResponse } from "../_shared/error-response.ts";
 // live Apple grant. When the right grant can't be reached — off iOS, where no
 // code can be obtained, or a device signed into a different Apple ID — deletion
 // must still be possible, so it proceeds unrevoked and is logged.
+//
+// Stripe customers are deleted before any data too, and a Stripe failure
+// refuses the delete: an account removed while its subscription keeps billing
+// is the worse outcome, and the user can retry. The webhook log rows that
+// carry the user's email and Stripe ids are deleted with the rest of their
+// data.
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -53,6 +64,13 @@ const applePrivateKey = Deno.env.get("APPLE_PRIVATE_KEY") ?? "";
 // client_id Apple expects on token exchange and revocation.
 // @ts-ignore - Deno env at runtime
 const appleClientId = Deno.env.get("APPLE_CLIENT_ID") ?? "com.begifted.app";
+// Same names as the be-gifted webhook, which picks the key by event livemode.
+const stripeKeys = {
+  // @ts-ignore - Deno env at runtime
+  live: Deno.env.get("STRIPE_SECRET_KEY") || undefined,
+  // @ts-ignore - Deno env at runtime
+  test: Deno.env.get("STRIPE_SECRET_KEY_TEST") || undefined,
+};
 
 serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
@@ -105,6 +123,12 @@ serve(async (req: Request) => {
     // After the hold check: a refused delete must leave the Apple grant live.
     await revokeAppleIfLinked(req, user);
 
+    const stripeError = await deleteStripeData(admin, userId, user.email);
+    if (stripeError) {
+      console.error(`[delete-account] Stripe: ${stripeError} user=${userId}`);
+      return jsonResponse({ error: "Failed to delete account" }, 500);
+    }
+
     // Photos sit at public URLs, so they go before the rows that point at
     // them. Both buckets key objects by the owner's user ID.
     for (const bucket of PHOTO_BUCKETS) {
@@ -151,6 +175,105 @@ serve(async (req: Request) => {
 });
 
 const PHOTO_BUCKETS = ["avatars", "recipient-photos"];
+
+// The webhook links an event to a user by user_id, or leaves it unmatched with
+// only the checkout email, so both lead to the user's Stripe customers.
+// Returns an error message, or null once Stripe and the log are clean.
+async function deleteStripeData(
+  // deno-lint-ignore no-explicit-any
+  admin: any,
+  userId: string,
+  email: string | undefined
+): Promise<string | null> {
+  const { data: profile, error: profileError } = await admin
+    .from("profiles")
+    .select("stripe_customer_id, stripe_subscription_id")
+    .eq("id", userId)
+    .maybeSingle();
+  if (profileError) return profileError.message;
+
+  const filters: [string, string, string][] = [["user_id", "eq", userId]];
+  if (email) filters.push(["email", "ilike", ilikeExact(email)]);
+  if (profile?.stripe_customer_id) {
+    filters.push(["stripe_customer_id", "eq", profile.stripe_customer_id]);
+  }
+
+  const customers = new Map<string, StripeCustomerRef>();
+  if (profile?.stripe_customer_id) {
+    customers.set(profile.stripe_customer_id, {
+      id: profile.stripe_customer_id,
+      mode: null,
+    });
+  }
+  for (const [column, op, value] of filters) {
+    const { data, error } = await admin
+      .from("stripe_webhook_events")
+      .select("stripe_customer_id, livemode")
+      .filter(column, op, value)
+      .not("stripe_customer_id", "is", null);
+    if (error) return error.message;
+    for (const row of data ?? []) {
+      customers.set(row.stripe_customer_id, {
+        id: row.stripe_customer_id,
+        mode: row.livemode ? "live" : "test",
+      });
+    }
+  }
+  if (customers.size === 0 && !profile?.stripe_subscription_id) {
+    return await deleteWebhookRows(admin, filters, []);
+  }
+
+  // Unlinked first: the webhook resolves a customer to a user through the
+  // profile, and the cancellation event Stripe sends must not find this
+  // account while it is still being deleted.
+  if (profile?.stripe_customer_id || profile?.stripe_subscription_id) {
+    const { error } = await admin
+      .from("profiles")
+      .update({ stripe_customer_id: null, stripe_subscription_id: null })
+      .eq("id", userId);
+    if (error) return error.message;
+  }
+
+  try {
+    await deleteStripeCustomers([...customers.values()], stripeKeys);
+  } catch (err) {
+    if (profile?.stripe_customer_id || profile?.stripe_subscription_id) {
+      await admin
+        .from("profiles")
+        .update({
+          stripe_customer_id: profile.stripe_customer_id,
+          stripe_subscription_id: profile.stripe_subscription_id,
+        })
+        .eq("id", userId);
+    }
+    return err instanceof Error ? err.message : String(err);
+  }
+
+  return await deleteWebhookRows(admin, filters, [...customers.keys()]);
+}
+
+async function deleteWebhookRows(
+  // deno-lint-ignore no-explicit-any
+  admin: any,
+  filters: [string, string, string][],
+  customerIds: string[]
+): Promise<string | null> {
+  for (const [column, op, value] of filters) {
+    const { error } = await admin
+      .from("stripe_webhook_events")
+      .delete()
+      .filter(column, op, value);
+    if (error) return error.message;
+  }
+  if (customerIds.length > 0) {
+    const { error } = await admin
+      .from("stripe_webhook_events")
+      .delete()
+      .in("stripe_customer_id", customerIds);
+    if (error) return error.message;
+  }
+  return null;
+}
 
 // Storage lists at most `limit` entries per call, so page until a short page.
 // Returns an error message, or null once the folder is empty.
