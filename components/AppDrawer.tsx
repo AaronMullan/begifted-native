@@ -4,7 +4,7 @@ import type { StyleProp, ViewStyle } from "react-native";
 import { BottomSheetModal, BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePathname } from "expo-router";
-import { NAV_CONTENT_HEIGHT } from "@/components/BottomNav";
+import { navClearance } from "@/components/nav/nav-geometry";
 import { Colors } from "@/lib/colors";
 
 type AppDrawerProps = {
@@ -53,8 +53,7 @@ export const AppDrawer: React.FC<AppDrawerProps> = ({
       enableDynamicSizing
       onDismiss={onDismiss}
       onChange={onChange}
-      // Total nav height = content height + home-indicator inset.
-      bottomInset={NAV_CONTENT_HEIGHT + Math.max(insets.bottom, 0)}
+      bottomInset={navClearance(insets.bottom)}
       keyboardBehavior="interactive"
       keyboardBlurBehavior="restore"
       android_keyboardInputMode="adjustResize"

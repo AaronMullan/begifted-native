@@ -3,6 +3,11 @@
  * Single names are returned as-is.
  * Uses Array.from() for proper Unicode grapheme handling.
  */
+/** The first word of a name, for possessives and short labels on Home. */
+export function firstName(fullName: string): string {
+  return fullName.trim().split(/\s+/)[0] || fullName;
+}
+
 export function formatShortName(fullName: string): string {
   const parts = fullName.trim().split(/\s+/);
   if (parts.length < 2) return fullName;

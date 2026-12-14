@@ -39,6 +39,16 @@ export const Spacing = {
   homeBottomInset: 14,
   /** Bottom-nav bar height (full-bleed, flush to the bottom edge). */
   bottomNavHeight: 55,
+  // Top of Home (Figma 2.2, 7148:11023).
+  /** Home column's top padding under the app header: puts the lead card
+   * 43pt below the logo mark, as in the frame. */
+  homeTopInset: 30,
+  /** Between the lead card and each moment bar below it. */
+  upNextStackGap: 8,
+  /** From the last moment bar to the message. */
+  upNextToMessage: 29,
+  /** Least space above On The Horizon; it grows to anchor the section low. */
+  upNextToHorizonMin: 28,
 
   // Form/settings rhythm tokens from the hand-off spacing spec. The Home
   // screen keeps its own measured tokens above — don't swap one set for the

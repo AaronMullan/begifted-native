@@ -6,7 +6,7 @@ import { useRouter } from "expo-router";
 import { Colors } from "../../lib/colors";
 import { Radii, Typography } from "../../lib/typography";
 import { Spacing } from "../../lib/spacing";
-import { BOTTOM_NAV_HEIGHT } from "../../lib/constants";
+import { useNavClearance } from "../nav/use-nav-clearance";
 import ContactPicker from "../ContactPicker";
 import ContactsAccessIntro from "../ContactsAccessIntro";
 import ContactsImportFailedModal from "../ContactsImportFailedModal";
@@ -19,6 +19,7 @@ import { useContactImportFlow } from "../../hooks/use-contact-import-flow";
  * full-bleed photo collage strip pinned above the bottom nav.
  */
 export default function HomeEmptyState() {
+  const navClearance = useNavClearance();
   const router = useRouter();
   const {
     contactsLoading,
@@ -101,7 +102,7 @@ export default function HomeEmptyState() {
           contentFit="cover"
         />
       </View>
-      <View style={styles.navSpacer} />
+      <View style={{ height: navClearance }} />
 
       <ContactsAccessIntro
         visible={accessIntroVisible}
@@ -259,8 +260,5 @@ const styles = StyleSheet.create({
   },
   photoRight: {
     flex: 109,
-  },
-  navSpacer: {
-    height: BOTTOM_NAV_HEIGHT,
   },
 });

@@ -227,6 +227,81 @@ export const Typography = {
     letterSpacing: 0.8,
     textTransform: "uppercase",
   } satisfies TextStyle,
+  // Home (Figma "03 · Home" 7148:11023, "06 · Lead card", "07 · Message
+  // area"). DM Sans 700 in the frames maps to semibold, the heaviest loaded.
+  leadEyebrow: {
+    fontFamily: FontFamily.sans.semibold,
+    fontSize: 12,
+    lineHeight: 15.6,
+  } satisfies TextStyle,
+  leadTitle: {
+    fontFamily: FontFamily.serif.bold,
+    fontSize: 31,
+    lineHeight: 29,
+  } satisfies TextStyle,
+  leadSubtitle: {
+    fontFamily: FontFamily.sans.regular,
+    fontSize: 14,
+    lineHeight: 18.2,
+  } satisfies TextStyle,
+  leadStatus: {
+    fontFamily: FontFamily.sans.semibold,
+    fontSize: 16,
+    lineHeight: 20.8,
+  } satisfies TextStyle,
+  leadStatusDetail: {
+    fontFamily: FontFamily.sans.regular,
+    fontSize: 13,
+    lineHeight: 16.9,
+  } satisfies TextStyle,
+  leadAction: {
+    fontFamily: FontFamily.sans.semibold,
+    fontSize: 14,
+    lineHeight: 18.2,
+  } satisfies TextStyle,
+  momentBarTitle: {
+    fontFamily: FontFamily.sans.semibold,
+    fontSize: 15,
+    lineHeight: 19.5,
+  } satisfies TextStyle,
+  momentBarMeta: {
+    fontFamily: FontFamily.sans.regular,
+    fontSize: 14,
+    lineHeight: 18.2,
+  } satisfies TextStyle,
+  messageLabel: {
+    fontFamily: FontFamily.sans.semibold,
+    fontSize: 10,
+    lineHeight: 13,
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+  } satisfies TextStyle,
+  messageTitle: {
+    fontFamily: FontFamily.serif.bold,
+    fontSize: 19,
+    lineHeight: 23,
+  } satisfies TextStyle,
+  messageLink: {
+    fontFamily: FontFamily.sans.semibold,
+    fontSize: 13,
+    lineHeight: 16.9,
+  } satisfies TextStyle,
+  // Floating nav and + menu (Figma "04 · The +", 7148:12235).
+  navTabLabel: {
+    fontFamily: FontFamily.sans.medium,
+    fontSize: 10,
+    lineHeight: 13,
+  } satisfies TextStyle,
+  addMenuTitle: {
+    fontFamily: FontFamily.sans.semibold,
+    fontSize: 16,
+    lineHeight: 20.8,
+  } satisfies TextStyle,
+  addMenuSubtitle: {
+    fontFamily: FontFamily.sans.regular,
+    fontSize: 12,
+    lineHeight: 15.6,
+  } satisfies TextStyle,
 } as const;
 
 /**

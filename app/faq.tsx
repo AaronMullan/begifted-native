@@ -4,12 +4,13 @@ import { Text } from "react-native-paper";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Colors } from "../lib/colors";
 import { Typography } from "../lib/typography";
-import { BOTTOM_NAV_HEIGHT } from "../lib/constants";
+import { useNavClearance } from "../components/nav/use-nav-clearance";
 import { faqs } from "../data/faqs";
 import GradientBackground from "../components/GradientBackground";
 import SubpageHeader, { SUBPAGE_GUTTER } from "../components/SubpageHeader";
 
 export default function FAQ() {
+  const navClearance = useNavClearance();
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
 
   const toggleFAQ = (index: number) => {
@@ -21,7 +22,10 @@ export default function FAQ() {
       <GradientBackground />
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: navClearance },
+        ]}
       >
         <SubpageHeader title="FAQ" />
 
@@ -68,7 +72,6 @@ const styles = StyleSheet.create({
     // Small gap below the in-flow global app Header; no full header-height
     // spacer (the Header already occupies its own vertical space above).
     paddingTop: 8,
-    paddingBottom: BOTTOM_NAV_HEIGHT,
   },
   list: {
     marginTop: 32,

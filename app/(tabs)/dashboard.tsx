@@ -1,73 +1,36 @@
-import { useState } from "react";
 import { View, StyleSheet, ScrollView } from "react-native";
-import type { LayoutChangeEvent } from "react-native";
 import { Text } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Colors } from "../../lib/colors";
 import { Spacing } from "../../lib/spacing";
-import { NAV_CONTENT_HEIGHT } from "../../components/BottomNav";
+import { navClearance } from "../../components/nav/nav-geometry";
 import { useAuth } from "../../hooks/use-auth";
 import { useRecipients } from "../../hooks/use-recipients";
 import { useOccasions } from "../../hooks/use-occasions";
 import { groupHomeOccasions } from "../../utils/home-occasions";
-import HomeHeroCard from "../../components/home/HomeHeroCard";
-import NextUpCarousel from "../../components/home/NextUpCarousel";
+import UpNextCard from "../../components/home/UpNextCard";
+import MomentBar from "../../components/home/MomentBar";
+import HomeMessageCard from "../../components/home/HomeMessageCard";
 import OnTheHorizonGrid from "../../components/home/OnTheHorizonGrid";
-import AddPeopleTile from "../../components/home/AddPeopleTile";
+import { useHomeIdeas } from "../../hooks/use-home-ideas";
+import { useHomeMessageDismissals } from "../../hooks/use-home-message-dismissals";
+import { useUserPreferences } from "../../hooks/use-user-preferences";
+import { pickHomeMessage } from "../../utils/home-message";
+import {
+  DEFAULT_LEAD_DAYS,
+  giftIdeasEmptyState,
+} from "../../components/gifts/gift-ideas-state";
 import HomeEmptyState from "../../components/home/HomeEmptyState";
 import GradientBackground from "../../components/GradientBackground";
 import StateMessage from "../../components/StateMessage";
 import { StateCopy } from "../../lib/state-copy";
 
-/**
- * Flexible vertical gap for the anchored home column, sized by which of the
- * dashboard's three layout modes is active. In the unbounded scroll mode the
- * basis holds: the gap renders at its design value (compressing a column that
- * overflows anyway would cram it without buying a fit). When the dashboard
- * bounds the container to the viewport — only after measuring that compression
- * achieves a no-scroll fit — the negative free space engages flexShrink and
- * the gap compresses toward the comp floor (Erik's "No Clip" comp, 5782:5544).
- * With room to spare it grows to a cap symmetric to that floor, anchoring the
- * column top and bottom; past the cap the column top-anchors.
- */
-function FlexGap({
-  min,
-  design,
-  compress,
-}: {
-  min: number;
-  design: number;
-  compress: boolean;
-}) {
-  return (
-    <View
-      style={{
-        flexBasis: design,
-        // Yoga weights shrink by basis × flexShrink; normalizing to the
-        // compressible range makes every gap give up its share of the
-        // overflow proportionally, so none clamps at its floor early and the
-        // full compressibleBy is actually recoverable.
-        flexShrink: (design - min) / design,
-        // Yoga lays these out from minHeight upward (the basis doesn't hold in
-        // the unbounded scroll container), so the design value must be the
-        // floor there — otherwise the natural-height measurement already sits
-        // at the comp floors and the bounded mode has nothing left to recover.
-        minHeight: compress ? min : design,
-        flexGrow: design - min,
-        maxHeight: 2 * design - min,
-      }}
-    />
-  );
-}
+const IDEAS_LOOKAHEAD = 6;
 
 export default function Dashboard() {
   const insets = useSafeAreaInsets();
   const { user, loading: authLoading } = useAuth();
-  // The rendered nav bar is taller than its 55pt base — it absorbs the
-  // home-indicator inset (see BottomNav's container minHeight). Clear the real
-  // height so the bottom-anchored column lands exactly homeBottomInset above
-  // the nav, not behind it.
-  const navClearance = NAV_CONTENT_HEIGHT + Math.max(insets.bottom, 12);
+  const navBottom = navClearance(insets.bottom);
   const {
     data: recipientsData,
     isLoading: loadingRecipients,
@@ -82,51 +45,47 @@ export default function Dashboard() {
     isError: occasionsFailed,
     isFetching: refetchingOccasions,
     refetch: refetchOccasions,
+    dataUpdatedAt: occasionsUpdatedAt,
   } = useOccasions();
   const occasions = occasionsData ?? [];
 
   const isLoading = loadingRecipients || loadingOccasions;
   const groups = groupHomeOccasions(occasions);
 
-  // Measured fit-by-compression: the column renders at design gaps first;
-  // once its natural height and the viewport are known, a column that
-  // overflows at design gaps but fits at the comp floors is bounded to the
-  // viewport so the FlexGaps genuinely compress (and scrolling turns off).
-  // The natural-height cache is keyed to the occasion set so any data change
-  // triggers a fresh measure pass at design gaps.
-  const [viewportH, setViewportH] = useState(0);
-  const [measured, setMeasured] = useState<{
-    sig: string;
-    naturalH: number;
-  } | null>(null);
-  const sig = occasions.map((o) => o.id).join(",");
-  const naturalH = measured?.sig === sig ? measured.naturalH : null;
-  const compressibleBy =
-    (groups.hero ? Spacing.moduleStackGap - Spacing.moduleStackGapMin : 0) +
-    (groups.nextUp.length > 0
-      ? Spacing.heroToSectionGap - Spacing.heroToSectionGapMin
-      : 0) +
-    (groups.horizon.length > 0
-      ? Spacing.sectionGap - Spacing.sectionGapMin
-      : 0);
-  const fitsCompressed =
-    naturalH !== null &&
-    viewportH > 0 &&
-    naturalH > viewportH &&
-    naturalH - compressibleBy <= viewportH;
-
-  // `sig` can't see content that grows after measuring (Dynamic Type, a
-  // refetched name wrapping), and bounded mode ignores onContentSizeChange. So
-  // watch where the column actually ends: past the content box's inner bottom,
-  // the gaps have nothing left to give — drop the cache to re-measure at design
-  // gaps, which re-bounds with the new height or falls back to scrolling. The
-  // column's own height can't signal this; bounded mode caps it at the
-  // viewport. The 1pt slack keeps sub-pixel rounding from re-measuring forever.
-  const handleColumnEndLayout = (e: LayoutChangeEvent) => {
-    if (!fitsCompressed) return;
-    const innerBottom = viewportH - navClearance - Spacing.homeBottomInset;
-    if (e.nativeEvent.layout.y > innerBottom + 1) setMeasured(null);
-  };
+  const { data: preferences } = useUserPreferences();
+  const { dismissed, dismiss } = useHomeMessageDismissals();
+  // Ideas exist only inside the generation lead window, so the nearest few
+  // moments cover every message Home could show; this bounds the per-person
+  // suggestion fetches.
+  const ideas = useHomeIdeas(
+    groups.hero
+      ? [groups.hero, ...groups.nextUp, ...groups.horizon].slice(
+          0,
+          IDEAS_LOOKAHEAD
+        )
+      : []
+  );
+  const leadIdeas = groups.hero ? ideas.get(groups.hero.id) : undefined;
+  // "Finding ideas" is the Gift Ideas list's own verdict for an empty set:
+  // a run is in flight, or the occasion is inside the lead window and due one.
+  const leadState = groups.hero
+    ? giftIdeasEmptyState({
+        occasion: groups.hero,
+        leadDays: preferences?.notification_lead_days ?? DEFAULT_LEAD_DAYS,
+        remindersEnabled: preferences?.occasion_reminders_enabled !== false,
+        clientGenerating: false,
+        loadFailed: false,
+        now: occasionsUpdatedAt,
+      })
+    : null;
+  const message =
+    groups.hero && dismissed
+      ? pickHomeMessage({
+          occasions: [...groups.nextUp, ...groups.horizon],
+          ideasByOccasion: ideas,
+          dismissed,
+        })
+      : null;
 
   if (authLoading) {
     return (
@@ -210,52 +169,36 @@ export default function Dashboard() {
         style={styles.scrollView}
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: navClearance },
-          // Bounding the container to the viewport is what turns compression
-          // on: it creates the negative free space the FlexGaps shrink into.
-          // Unbounded (flexGrow) rendering measures the natural height first.
-          fitsCompressed ? { height: viewportH } : { flexGrow: 1 },
+          { paddingBottom: navBottom },
         ]}
-        onLayout={(e) => setViewportH(e.nativeEvent.layout.height)}
-        onContentSizeChange={(_, h) => {
-          // In the bounded mode the reported height is the viewport, not the
-          // column's natural height — keep the cached measurement instead.
-          if (!fitsCompressed) setMeasured({ sig, naturalH: h });
-        }}
-        scrollEnabled={!fitsCompressed}
         showsVerticalScrollIndicator={false}
         contentInsetAdjustmentBehavior="never"
-        bounces={false}
       >
         <View style={styles.content}>
           {groups.hero && (
-            <>
-              <HomeHeroCard occasion={groups.hero} />
-              <FlexGap
-                min={Spacing.moduleStackGapMin}
-                design={Spacing.moduleStackGap}
-                compress={fitsCompressed}
+            <View style={styles.upNext}>
+              <UpNextCard
+                occasion={groups.hero}
+                ideas={leadIdeas}
+                findingIdeas={
+                  leadState === "generating" || leadState === "scheduled"
+                }
               />
-            </>
+              {groups.nextUp.map((occasion) => (
+                <MomentBar key={occasion.id} occasion={occasion} />
+              ))}
+            </View>
           )}
-          <AddPeopleTile />
-          {groups.nextUp.length > 0 && (
-            <>
-              <FlexGap
-                min={Spacing.heroToSectionGapMin}
-                design={Spacing.heroToSectionGap}
-                compress={fitsCompressed}
-              />
-              <NextUpCarousel occasions={groups.nextUp} />
-            </>
+          {message && (
+            <View style={styles.message}>
+              <HomeMessageCard message={message} onOpen={dismiss} />
+            </View>
           )}
           {groups.horizon.length > 0 && (
             <>
-              <FlexGap
-                min={Spacing.sectionGapMin}
-                design={Spacing.sectionGap}
-                compress={fitsCompressed}
-              />
+              {/* Anchors On The Horizon just above the nav when there's room;
+                  past its floor the column scrolls instead. */}
+              <View style={styles.horizonGap} />
               <OnTheHorizonGrid occasions={groups.horizon} />
             </>
           )}
@@ -276,7 +219,6 @@ export default function Dashboard() {
             ) : (
               <StateMessage message={StateCopy.empty("upcoming moments")} />
             ))}
-          <View onLayout={handleColumnEndLayout} />
         </View>
       </ScrollView>
     </View>
@@ -293,24 +235,31 @@ const styles = StyleSheet.create({
     backgroundColor: "transparent",
   },
   scrollContent: {
+    flexGrow: 1,
     backgroundColor: "transparent",
     alignItems: "center",
   },
   content: {
     maxWidth: 800,
     width: "100%",
-    // Stretch to the viewport so the FlexGap spacers can distribute leftover
-    // height (top/bottom-anchored column); vertical gaps live in the spacers,
-    // not a column `gap`.
+    // Fills the viewport so the horizon gap can grow and anchor the last
+    // section low on a tall screen.
     flexGrow: 1,
-    // Lets the bounded mode cap the column at the viewport so its negative
-    // free space reaches the FlexGaps instead of overflowing under the nav.
-    flexShrink: 1,
-    paddingHorizontal: 20,
-    paddingTop: 12,
+    paddingHorizontal: Spacing.screenGutter,
+    paddingTop: Spacing.homeTopInset,
     paddingBottom: Spacing.homeBottomInset,
     backgroundColor: "transparent",
     alignSelf: "stretch",
+  },
+  upNext: {
+    gap: Spacing.upNextStackGap,
+  },
+  message: {
+    marginTop: Spacing.upNextToMessage,
+  },
+  horizonGap: {
+    flexGrow: 1,
+    minHeight: Spacing.upNextToHorizonMin,
   },
   loadingContainer: {
     flex: 1,

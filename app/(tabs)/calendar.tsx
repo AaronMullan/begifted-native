@@ -6,7 +6,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { Colors } from "../../lib/colors";
 import { Radii, Typography } from "../../lib/typography";
 import { Spacing } from "../../lib/spacing";
-import { BOTTOM_NAV_HEIGHT } from "../../lib/constants";
+import { useNavClearance } from "../../components/nav/use-nav-clearance";
 import { recipientMarkerColor } from "../../lib/recipient-color";
 import { useAuth } from "../../hooks/use-auth";
 import { useAllOccasions } from "../../hooks/use-occasions";
@@ -45,7 +45,7 @@ import {
   formatOccasionType,
   stripRecipientName,
 } from "../../utils/home-occasions";
-import { getNextUpcomingOccasion } from "../../utils/upcoming-occasion";
+import { buildPickerPeople } from "../../utils/picker-people";
 import { recommendedMomentsFor } from "../../utils/recommended-moments";
 import { isKnownMinor } from "../../utils/birthday";
 import { useInterestMomentSuggestions } from "../../hooks/use-interest-moment-suggestions";
@@ -56,10 +56,7 @@ import {
   isSameDay,
   occasionDayKey,
 } from "../../utils/moments-calendar";
-import {
-  formatOccasionDate,
-  lookupOccasionDate,
-} from "../../utils/occasion-dates";
+import { lookupOccasionDate } from "../../utils/occasion-dates";
 
 interface Occasion {
   id: string;
@@ -79,6 +76,7 @@ function startOfMonth(date: Date): Date {
 }
 
 export default function Calendar() {
+  const navClearance = useNavClearance();
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const {
@@ -201,26 +199,12 @@ export default function Calendar() {
       ? (occasionsByRecipient.get(momentPerson.id) ?? [])
       : undefined
   );
-  const pickerPeople: SelectPersonRow[] = recipients
-    .filter(
+  const pickerPeople: SelectPersonRow[] = buildPickerPeople(
+    recipients.filter(
       (recipient) => !selectedDate || !attachedRecipientIds.has(recipient.id)
-    )
-    .map((recipient) => {
-      const upcoming = getNextUpcomingOccasion(
-        recipient.birthday ?? undefined,
-        (occasionsByRecipient.get(recipient.id) ?? []) as never
-      );
-      return {
-        id: recipient.id,
-        name: recipient.name,
-        photoUrl: recipient.photo_url,
-        subtitle: upcoming
-          ? `${formatOccasionType(upcoming.occasionType)} • ${
-              upcoming.dateLabel ?? formatOccasionDate(upcoming.date)
-            }`
-          : null,
-      };
-    });
+    ),
+    occasionsByRecipient
+  );
 
   const monthLabel =
     viewMonth.getFullYear() === today.getFullYear()
@@ -375,7 +359,10 @@ export default function Calendar() {
       <GradientBackground />
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: navClearance },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.content}>
@@ -469,25 +456,6 @@ export default function Calendar() {
                   Add the moments that matter.{"\n"}We’ll keep track of them...
                 </Text>
               </View>
-
-              <Pressable
-                style={styles.addMomentsButton}
-                onPress={() => selectPersonRef.current?.present()}
-                accessibilityRole="button"
-                accessibilityLabel="Add moments"
-              >
-                <MaterialIcons
-                  name="add"
-                  size={16}
-                  color={Colors.brand.darkTeal}
-                />
-                <Text style={styles.addMomentsLabel}>Add Moments</Text>
-                <MaterialIcons
-                  name="chevron-right"
-                  size={14}
-                  color={Colors.white}
-                />
-              </Pressable>
 
               {momentsState}
 
@@ -603,7 +571,6 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
-    paddingBottom: BOTTOM_NAV_HEIGHT,
   },
   content: {
     flex: 1,
@@ -647,21 +614,6 @@ const styles = StyleSheet.create({
   subhead: {
     ...Typography.subhead,
     color: Colors.brand.darkTeal,
-  },
-  addMomentsButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: 40,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.brand.gold,
-    paddingHorizontal: 16,
-    gap: 6,
-    marginBottom: 24,
-  },
-  addMomentsLabel: {
-    ...Typography.largeCta,
-    color: Colors.white,
   },
   peopleList: {
     gap: 22,
