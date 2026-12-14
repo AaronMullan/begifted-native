@@ -120,14 +120,7 @@ serve(async (req) => {
       );
     }
 
-    const { data: urlData } = admin.storage
-      .from(BUCKET)
-      .getPublicUrl(uploadData.path);
-
-    return jsonResponse({
-      publicUrl: urlData.publicUrl,
-      path: uploadData.path,
-    });
+    return jsonResponse({ path: uploadData.path });
   } catch (err) {
     return internalErrorResponse("upload-avatar", err, corsHeaders);
   }
