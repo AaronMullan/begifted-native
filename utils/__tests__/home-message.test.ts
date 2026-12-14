@@ -30,8 +30,13 @@ function daysAgo(days: number): string {
   return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
 }
 
-const ready = (count: number, newestAt = "2026-12-01T00:00:00Z") =>
-  ({ count, thumbnails: [], newestAt }) satisfies OccasionIdeas;
+const ready = (count: number, oldestAt = "2026-12-01T00:00:00Z") =>
+  ({
+    count,
+    thumbnails: [],
+    newestAt: oldestAt,
+    oldestAt,
+  }) satisfies OccasionIdeas;
 
 describe("ideasForOccasion", () => {
   const gift = (
@@ -68,7 +73,9 @@ describe("ideasForOccasion", () => {
       count: 3,
       thumbnails: ["b.jpg", "a.jpg"],
       newestAt: newest,
+      oldestAt: ideas.oldestAt,
     });
+    expect(ideas.oldestAt).not.toBe(newest);
   });
 
   it("leaves out last year's set for an annual occasion", () => {
@@ -163,13 +170,34 @@ describe("pickHomeMessage", () => {
   });
 
   it("ignores last year's chosen gift on an annual occasion", () => {
+    // Chosen a few days before last year's date: less than a year before
+    // this year's date, but last year's cycle.
     const lastYear = new Date();
     lastYear.setFullYear(lastYear.getFullYear() - 1);
-    lastYear.setDate(lastYear.getDate() - 10);
+    lastYear.setDate(lastYear.getDate() + 14 - 3);
     expect(
       isFulfilledThisCycle(
         occasion("o1", 14, { fulfilled_at: lastYear.toISOString() })
       )
     ).toBe(false);
+  });
+
+  it("keeps an opened message hidden when a backfill replaces one idea", () => {
+    const opened = pickHomeMessage({
+      occasions: [occasion("o1", 14)],
+      ideasByOccasion: new Map([["o1", ready(3, "2026-12-01")]]),
+      dismissed: new Set(),
+    })!;
+    const afterBackfill = {
+      ...ready(3, "2026-12-01"),
+      newestAt: "2026-12-10",
+    };
+    expect(
+      pickHomeMessage({
+        occasions: [occasion("o1", 14)],
+        ideasByOccasion: new Map([["o1", afterBackfill]]),
+        dismissed: new Set([opened.key]),
+      })
+    ).toBeNull();
   });
 });

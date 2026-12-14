@@ -1,14 +1,18 @@
 import type { GiftSuggestion } from "../types/recipient";
 import type { DatedOccasion } from "./home-occasions";
 import { daysUntil } from "./home-occasions";
+import { approximateBirthdayLabel } from "./birthday";
 
 /** An occasion's current set of gift ideas, as Home shows it. */
 export type OccasionIdeas = {
   count: number;
   /** Up to three image URLs, newest idea first. */
   thumbnails: string[];
-  /** generated_at of the newest idea: a refreshed set gets a new value. */
+  /** generated_at of the newest idea. */
   newestAt: string | null;
+  /** generated_at of the oldest idea in the set. A backfill that replaces
+   * one removed idea keeps it; a refreshed set changes it. */
+  oldestAt: string | null;
 };
 
 export type HomeMessage = {
@@ -16,7 +20,7 @@ export type HomeMessage = {
    * ready further out. */
   kind: "occasion" | "ideas";
   /** Identifies this exact update, so opening it hides it until something
-   * new is true (a new set, or the next year's date). */
+   * new is true (a refreshed set, or the next year's date). */
   key: string;
   occasion: DatedOccasion;
   ideas: OccasionIdeas;
@@ -24,8 +28,6 @@ export type HomeMessage = {
 
 /** Within this many days an ideas update becomes "almost here". */
 export const URGENT_DAYS = 7;
-
-const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
 
 /**
  * The occasion's active ideas from this year's cycle. An annual occasion keeps
@@ -55,6 +57,7 @@ export function ideasForOccasion(
       .filter((url): url is string => !!url)
       .slice(0, 3),
     newestAt: active[0]?.generated_at ?? null,
+    oldestAt: active[active.length - 1]?.generated_at ?? null,
   };
 }
 
@@ -66,16 +69,16 @@ function previousOccurrence(isoDate: string): number {
 }
 
 /** A gift was chosen for this year's date. An annual row keeps its
- * fulfilled_at across years, so only a stamp within the year before the date
- * counts. */
-export function isFulfilledThisCycle(occasion: DatedOccasion): boolean {
+ * fulfilled_at across years, so only a stamp after the previous occurrence of
+ * the date counts. */
+export function isFulfilledThisCycle(
+  occasion: Pick<DatedOccasion, "date" | "is_annual" | "fulfilled_at">
+): boolean {
   if (!occasion.fulfilled_at) return false;
+  if (!occasion.is_annual) return true;
   const fulfilled = Date.parse(occasion.fulfilled_at);
-  const date = Date.parse(`${occasion.date}T00:00:00`);
   return (
-    Number.isFinite(fulfilled) &&
-    Number.isFinite(date) &&
-    date - fulfilled < YEAR_MS
+    Number.isFinite(fulfilled) && fulfilled > previousOccurrence(occasion.date)
   );
 }
 
@@ -96,13 +99,23 @@ export function pickHomeMessage({
 }): HomeMessage | null {
   for (const occasion of occasions) {
     if (isFulfilledThisCycle(occasion)) continue;
+    // A countdown to an approximate birthday's anchor day would claim a day
+    // nobody gave; these messages are built on the countdown.
+    if (
+      approximateBirthdayLabel(
+        occasion.occasion_type,
+        occasion.recipient?.birthday
+      )
+    ) {
+      continue;
+    }
     const ideas = ideasByOccasion.get(occasion.id);
     if (!ideas || ideas.count === 0) continue;
     const kind = daysUntil(occasion.date) <= URGENT_DAYS ? "occasion" : "ideas";
     const key =
       kind === "occasion"
         ? `occasion:${occasion.id}:${occasion.date}`
-        : `ideas:${occasion.id}:${ideas.newestAt}`;
+        : `ideas:${occasion.id}:${ideas.oldestAt}`;
     if (dismissed.has(key)) continue;
     return { kind, key, occasion, ideas };
   }

@@ -4,6 +4,9 @@
  */
 export const NAV_PILL_HEIGHT = 65;
 
+/** The nav row stops growing at this width and centers. */
+export const NAV_MAX_WIDTH = 800;
+
 /** The 402×874 frames put the pill's bottom 30pt above the screen edge, over
  * a 34pt home-indicator inset: it overlaps the inset by 4pt. */
 const INSET_OVERLAP = 4;

@@ -7,9 +7,11 @@ import { ideasForOccasion } from "../utils/home-message";
 import type { OccasionIdeas } from "../utils/home-message";
 
 /**
- * Each occasion's ready ideas, read through the same per-recipient
- * suggestions query the Gift Ideas list uses, so Home's count and the list
- * agree. An occasion whose recipient hasn't loaded yet is absent from the map.
+ * Each occasion's ready ideas for this year's date, read through the same
+ * per-recipient suggestions query (and cache) the Gift Ideas list uses. Home
+ * counts only this cycle's set, so it can show fewer than the list when the
+ * list still holds last year's ideas. An occasion whose recipient hasn't
+ * loaded yet is absent from the map.
  */
 export function useHomeIdeas(
   occasions: DatedOccasion[]

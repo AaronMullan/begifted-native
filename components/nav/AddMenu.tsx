@@ -5,6 +5,7 @@ import {
   Platform,
   Pressable,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { Text } from "react-native-paper";
@@ -12,7 +13,7 @@ import { Colors } from "../../lib/colors";
 import { Spacing } from "../../lib/spacing";
 import { Typography } from "../../lib/typography";
 import { AddMomentIcon, AddPersonIcon, PlusIcon } from "./NavIcons";
-import { NAV_PILL_HEIGHT } from "./nav-geometry";
+import { NAV_MAX_WIDTH, NAV_PILL_HEIGHT } from "./nav-geometry";
 
 type AddMenuProps = {
   visible: boolean;
@@ -41,6 +42,9 @@ const AddMenu: React.FC<AddMenuProps> = ({
   onAddMoment,
 }) => {
   const [progress] = useState(() => new Animated.Value(0));
+  const { width } = useWindowDimensions();
+  // Line up with the nav's + where the nav row has centered at its max width.
+  const right = Spacing.screenGutter + Math.max(0, (width - NAV_MAX_WIDTH) / 2);
   // Kept mounted through the close animation, then unmounted.
   const [mounted, setMounted] = useState(visible);
   if (visible && !mounted) setMounted(true);
@@ -102,6 +106,10 @@ const AddMenu: React.FC<AddMenuProps> = ({
       animationType="none"
       onRequestClose={onClose}
       onDismiss={runPending}
+      // Edge-to-edge on Android, so the dim covers the system bars and the ×
+      // lands over the nav's + rather than an inset higher.
+      statusBarTranslucent
+      navigationBarTranslucent
     >
       <Animated.View style={[styles.dim, { opacity: fade }]}>
         <Pressable
@@ -115,6 +123,7 @@ const AddMenu: React.FC<AddMenuProps> = ({
         style={[
           styles.menu,
           {
+            right,
             bottom: navBottom + NAV_PILL_HEIGHT + MENU_GAP,
             opacity: fade,
             transform: [{ scale }],
@@ -136,7 +145,7 @@ const AddMenu: React.FC<AddMenuProps> = ({
         />
       </Animated.View>
 
-      <View style={[styles.circleSlot, { bottom: navBottom }]}>
+      <View style={[styles.circleSlot, { right, bottom: navBottom }]}>
         <Pressable
           onPress={onClose}
           accessibilityRole="button"
@@ -197,7 +206,6 @@ const styles = StyleSheet.create({
   },
   menu: {
     position: "absolute",
-    right: Spacing.screenGutter,
     width: 250,
     padding: 6,
     gap: 2,
@@ -248,7 +256,6 @@ const styles = StyleSheet.create({
   },
   circleSlot: {
     position: "absolute",
-    right: Spacing.screenGutter,
   },
   circle: {
     width: NAV_PILL_HEIGHT,

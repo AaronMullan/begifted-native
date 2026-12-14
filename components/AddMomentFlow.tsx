@@ -4,30 +4,34 @@ import { useRecipients } from "../hooks/use-recipients";
 import { useAllOccasions } from "../hooks/use-occasions";
 import { buildPickerPeople } from "../utils/picker-people";
 import type { Occasion } from "../lib/api";
-import {
-  SelectPersonDrawer,
-  type SelectPersonDrawerHandle,
-  type SelectPersonRow,
+import { SelectPersonDrawer } from "./moments/SelectPersonDrawer";
+import type {
+  SelectPersonDrawerHandle,
+  SelectPersonRow,
 } from "./moments/SelectPersonDrawer";
-import {
-  AddNewPersonDrawer,
-  type AddNewPersonDrawerHandle,
-} from "./moments/AddNewPersonDrawer";
+import { AddNewPersonDrawer } from "./moments/AddNewPersonDrawer";
+import type { AddNewPersonDrawerHandle } from "./moments/AddNewPersonDrawer";
 
 export type AddMomentFlowHandle = { start: () => void };
 
 type AddMomentFlowProps = {
   handleRef: React.MutableRefObject<AddMomentFlowHandle | null>;
+  /** Called instead of the picker when the account has nobody saved yet. */
+  onNoPeople: () => void;
 };
 
 /**
- * + › Add a moment: pick who it's for, then the person's add-occasion
- * conversation, which works out the date itself. With nobody saved yet there
- * is no one to pick, so it starts the add-person conversation instead.
+ * + › Add a moment: pick who it's for, then the person's page opens its
+ * add-moment drawer (the same path the Moments tab used). With nobody saved
+ * yet there is no one to pick, so it hands over to Add a person.
  */
-const AddMomentFlow: React.FC<AddMomentFlowProps> = ({ handleRef }) => {
+const AddMomentFlow: React.FC<AddMomentFlowProps> = ({
+  handleRef,
+  onNoPeople,
+}) => {
   const router = useRouter();
-  const { data: recipients = [] } = useRecipients();
+  const { data: recipientsData } = useRecipients();
+  const recipients = recipientsData ?? [];
   const { data: occasions = [] } = useAllOccasions();
   const selectPersonRef = useRef<SelectPersonDrawerHandle | null>(null);
   const addNewPersonRef = useRef<AddNewPersonDrawerHandle | null>(null);
@@ -49,8 +53,10 @@ const AddMomentFlow: React.FC<AddMomentFlowProps> = ({ handleRef }) => {
 
   useImperativeHandle(handleRef, () => ({
     start: () => {
-      if (recipients.length === 0) {
-        router.push("/contacts/add");
+      // Only a loaded, empty list means nobody is saved; while the list is
+      // loading or failed, the picker shows whoever it has.
+      if (recipientsData !== undefined && recipientsData.length === 0) {
+        onNoPeople();
         return;
       }
       selectPersonRef.current?.present();

@@ -19,7 +19,11 @@ const NEXT_UP_COUNT = 2;
  * the recipient profile).
  */
 export function groupHomeOccasions(occasions: Occasion[]): HomeOccasionGroups {
-  const dated = occasions.filter((o): o is DatedOccasion => o.date !== null);
+  // The server filters by a UTC date, which east of UTC still includes
+  // yesterday's occasions; a countdown can't be negative.
+  const dated = occasions.filter(
+    (o): o is DatedOccasion => o.date !== null && daysUntil(o.date) >= 0
+  );
   return {
     hero: dated[0] ?? null,
     nextUp: dated.slice(HERO_COUNT, HERO_COUNT + NEXT_UP_COUNT),

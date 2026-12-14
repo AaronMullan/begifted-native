@@ -17,6 +17,7 @@ import {
   approximateTimingPhrase,
 } from "../../utils/birthday";
 import type { OccasionIdeas } from "../../utils/home-message";
+import { isFulfilledThisCycle } from "../../utils/home-message";
 import Avatar from "../Avatar";
 
 /** The suggested order-by date sits this many days before the occasion, and
@@ -64,16 +65,22 @@ const UpNextCard: React.FC<UpNextCardProps> = ({
     approximate ?? formatOccasionDate(occasion.date, { month: "short" });
 
   const readyCount = ideas?.count ?? 0;
-  const orderBy = days > ORDER_AHEAD_DAYS ? orderByDate(occasion.date) : null;
+  // An approximate birthday has no real day to count back from.
+  const orderBy =
+    !approximate && days > ORDER_AHEAD_DAYS ? orderByDate(occasion.date) : null;
+  // Once a gift is chosen there is nothing left to prompt; until the ideas
+  // have loaded, "Finding ideas" could be wrong.
   const status =
-    readyCount > 0
-      ? {
-          title: `${readyCount} ${readyCount === 1 ? "idea" : "ideas"} ready`,
-          detail: orderBy ? `Aim to order by ${orderBy}` : null,
-        }
-      : findingIdeas
-        ? { title: "Finding ideas", detail: null }
-        : null;
+    isFulfilledThisCycle(occasion) || ideas === undefined
+      ? null
+      : readyCount > 0
+        ? {
+            title: `${readyCount} ${readyCount === 1 ? "idea" : "ideas"} ready`,
+            detail: orderBy ? `Aim to order by ${orderBy}` : null,
+          }
+        : findingIdeas
+          ? { title: "Finding ideas", detail: null }
+          : null;
 
   const handlePress = () => {
     router.push(

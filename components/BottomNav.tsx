@@ -14,7 +14,11 @@ import AddMomentFlow from "./AddMomentFlow";
 import type { AddMomentFlowHandle } from "./AddMomentFlow";
 import AddMenu from "./nav/AddMenu";
 import { HomeIcon, MomentsIcon, PeopleIcon, PlusIcon } from "./nav/NavIcons";
-import { NAV_PILL_HEIGHT, navBottomOffset } from "./nav/nav-geometry";
+import {
+  NAV_MAX_WIDTH,
+  NAV_PILL_HEIGHT,
+  navBottomOffset,
+} from "./nav/nav-geometry";
 
 type NavItem = {
   key: "dashboard" | "people" | "moments";
@@ -60,14 +64,18 @@ export default function BottomNav() {
 
   // Both choices leave the current screen, so an in-progress flow (the batch
   // add queue) gets its leave confirmation first.
-  const handleAddPerson = () => {
-    if (interceptLeave("/contacts/add")) return;
+  const startAddPerson = () => {
     // expo-contacts isn't available on web, so there is nothing to choose.
     if (Platform.OS === "web") {
       router.push("/contacts/add");
       return;
     }
     setChooserVisible(true);
+  };
+
+  const handleAddPerson = () => {
+    if (interceptLeave("/contacts/add")) return;
+    startAddPerson();
   };
 
   const handleAddMoment = () => {
@@ -159,7 +167,7 @@ export default function BottomNav() {
         chooserVisible={chooserVisible}
         onCloseChooser={() => setChooserVisible(false)}
       />
-      <AddMomentFlow handleRef={addMomentRef} />
+      <AddMomentFlow handleRef={addMomentRef} onNoPeople={startAddPerson} />
     </View>
   );
 }
@@ -190,7 +198,7 @@ const styles = StyleSheet.create({
     right: 0,
   },
   row: {
-    maxWidth: 800,
+    maxWidth: NAV_MAX_WIDTH,
     width: "100%",
     alignSelf: "center",
     flexDirection: "row",

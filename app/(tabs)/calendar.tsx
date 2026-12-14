@@ -6,7 +6,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { Colors } from "../../lib/colors";
 import { Radii, Typography } from "../../lib/typography";
 import { Spacing } from "../../lib/spacing";
-import { BOTTOM_NAV_HEIGHT } from "../../lib/constants";
+import { useNavClearance } from "../../components/nav/use-nav-clearance";
 import { recipientMarkerColor } from "../../lib/recipient-color";
 import { useAuth } from "../../hooks/use-auth";
 import { useAllOccasions } from "../../hooks/use-occasions";
@@ -76,6 +76,7 @@ function startOfMonth(date: Date): Date {
 }
 
 export default function Calendar() {
+  const navClearance = useNavClearance();
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const {
@@ -358,7 +359,10 @@ export default function Calendar() {
       <GradientBackground />
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: navClearance },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.content}>
@@ -567,7 +571,6 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
-    paddingBottom: BOTTOM_NAV_HEIGHT,
   },
   content: {
     flex: 1,
