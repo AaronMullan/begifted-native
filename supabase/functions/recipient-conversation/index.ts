@@ -28,7 +28,7 @@ import {
 import {
   forbiddenResponse,
   isAdmin,
-  isPlaygroundRecipient,
+  loadPlaygroundRecipient,
   PLAYGROUND_RECIPIENT_REFUSAL,
   requireUser,
 } from "../_shared/require-user.ts";
@@ -159,6 +159,20 @@ ${conversationHistory}`;
     },
   };
 }
+async function playgroundOccasionInput(recipientId: unknown) {
+  const recipient = await loadPlaygroundRecipient(recipientId);
+  if (!recipient) return null;
+  return {
+    name: recipient.name,
+    relationship_type: recipient.relationship_type,
+    birthday: recipient.birthday,
+    interests: recipient.interests,
+    knownRoles: recipient.known_roles ?? [],
+    householdContext: recipient.household_context ?? "",
+    synthesized_profile: recipient.synthesized_profile ?? "",
+  };
+}
+
 serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === "OPTIONS") {
@@ -295,16 +309,16 @@ serve(async (req) => {
           }
         );
       }
-      // A Playground run carries a recipient's stored profile to whichever
-      // provider is selected, so it must name a team or test recipient.
-      if (
-        usesPlaygroundFields &&
-        !(await isPlaygroundRecipient(requestBody.recipientId))
-      ) {
+      // A Playground run may go to any provider, so it runs only on a team or
+      // test recipient, built from the stored row rather than client fields.
+      const occasionInput = usesPlaygroundFields
+        ? await playgroundOccasionInput(requestBody.recipientId)
+        : data;
+      if (!occasionInput) {
         return forbiddenResponse(corsHeaders, PLAYGROUND_RECIPIENT_REFUSAL);
       }
       const result = await recommendOccasions(
-        data,
+        occasionInput,
         customSystemPrompt,
         aiOverride,
         user?.id

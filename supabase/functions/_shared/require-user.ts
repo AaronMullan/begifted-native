@@ -82,30 +82,44 @@ export async function isAdmin(userId: string): Promise<boolean> {
 export const PLAYGROUND_RECIPIENT_REFUSAL =
   "The Playground runs only on team and test accounts' recipients.";
 
+export type PlaygroundRecipient = {
+  name: string;
+  relationship_type: string | null;
+  birthday: string | null;
+  interests: unknown;
+  known_roles: unknown;
+  household_context: string | null;
+  synthesized_profile: string | null;
+};
+
 /**
- * Whether a recipient belongs to a team (is_admin) or test account. The
- * Playground can send a recipient to any provider, and users' AI consent
- * covers OpenAI only, so Playground runs are limited to these recipients. A
- * missing row or a failed read counts as not allowed.
+ * Loads a recipient for a Playground run, or null unless it belongs to a team
+ * (is_admin) or test account. The Playground can send a recipient to any
+ * provider, and users' AI consent covers OpenAI only. Callers must build the
+ * AI input from the returned row, not from client-sent fields, or an allowed
+ * id could carry anyone's profile. A missing row or failed read returns null.
  */
-export async function isPlaygroundRecipient(
+export async function loadPlaygroundRecipient(
   recipientId: unknown
-): Promise<boolean> {
-  if (typeof recipientId !== "string" || !recipientId) return false;
+): Promise<PlaygroundRecipient | null> {
+  if (typeof recipientId !== "string" || !recipientId) return null;
   const admin = createClient(supabaseUrl, supabaseServiceKey, {
     auth: { persistSession: false },
   });
   const { data, error } = await admin
     .from("recipients")
-    .select("profiles!inner(is_admin, is_test_account)")
+    .select(
+      "name, relationship_type, birthday, interests, known_roles, household_context, synthesized_profile, profiles!inner(is_admin, is_test_account)"
+    )
     .eq("id", recipientId)
     .maybeSingle();
-  if (error || !data) return false;
-  const owner = data.profiles as unknown as {
-    is_admin: boolean | null;
-    is_test_account: boolean | null;
-  } | null;
-  return owner?.is_admin === true || owner?.is_test_account === true;
+  if (error || !data) return null;
+  const { profiles, ...recipient } = data as unknown as PlaygroundRecipient & {
+    profiles: { is_admin: boolean | null; is_test_account: boolean | null };
+  };
+  const allowed =
+    profiles?.is_admin === true || profiles?.is_test_account === true;
+  return allowed ? recipient : null;
 }
 
 export function forbiddenResponse(
