@@ -42,9 +42,15 @@ export default function BottomNav() {
   const pathname = usePathname();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [chooserVisible, setChooserVisible] = useState(false);
+  // A session can end while the menu or chooser is open (a failed refresh);
+  // closing them here keeps the next sign-in from reopening them untapped.
+  if (!user && (menuOpen || chooserVisible)) {
+    setMenuOpen(false);
+    setChooserVisible(false);
+  }
   const addMomentRef = useRef<AddMomentFlowHandle | null>(null);
 
   // Hide on admin, onboarding and AI consent, pre-auth intro/verify routes, and the invite
@@ -141,7 +147,7 @@ export default function BottomNav() {
 
         {/* Adding needs an account: signed out, the + would open flows that
             write to one. */}
-        {user && (
+        {user ? (
           <View style={[styles.shadow, styles.circleWrap]}>
             <Pressable
               onPress={() => setMenuOpen(true)}
@@ -159,7 +165,11 @@ export default function BottomNav() {
               <PlusIcon color={Colors.brand.darkTeal} />
             </Pressable>
           </View>
-        )}
+        ) : authLoading ? (
+          // Holds the +'s slot until the session is known, so a signed-in
+          // launch doesn't show a full-width pill that then shrinks.
+          <View style={styles.circleSlot} />
+        ) : null}
       </View>
 
       {user && (
@@ -271,6 +281,9 @@ const styles = StyleSheet.create({
   circleShape: {
     borderRadius: NAV_PILL_HEIGHT / 2,
     overflow: "hidden",
+  },
+  circleSlot: {
+    width: NAV_PILL_HEIGHT,
   },
   circleWrap: {
     alignSelf: "flex-end",
