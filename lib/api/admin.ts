@@ -70,9 +70,9 @@ export interface AdminProfileListItem {
 }
 
 /**
- * Fetch all profiles with account email (admin-only, for giver selection).
- * Goes through the admin_list_profiles RPC because email lives in auth.users,
- * not on public.profiles.
+ * Profiles the Playground may use as givers — team and test accounts only —
+ * with account email. Goes through the admin_list_profiles RPC because email
+ * lives in auth.users, not on public.profiles.
  */
 export async function fetchAllProfiles(): Promise<AdminProfileListItem[]> {
   await requireSession();
