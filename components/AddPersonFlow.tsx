@@ -1,5 +1,4 @@
 import { View } from "react-native";
-import { useRouter } from "expo-router";
 import AddPeopleChooserModal from "./AddPeopleChooserModal";
 import ContactPicker from "./ContactPicker";
 import ContactsAccessIntro from "./ContactsAccessIntro";
@@ -21,7 +20,6 @@ const AddPersonFlow: React.FC<AddPersonFlowProps> = ({
   chooserVisible,
   onCloseChooser,
 }) => {
-  const router = useRouter();
   const {
     contactsLoading,
     pickerVisible,
@@ -39,12 +37,13 @@ const AddPersonFlow: React.FC<AddPersonFlowProps> = ({
     retryImport,
     addSelectedContacts,
     isAddingContacts,
+    openAddScreen,
   } = useContactImportFlow();
 
   const goToAddManually = () => {
     onCloseChooser();
     closeImportFailed();
-    router.push("/contacts/add");
+    openAddScreen("/contacts/add");
   };
 
   const handleImportPress = () => {
