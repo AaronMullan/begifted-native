@@ -40,7 +40,8 @@ import { deleteCustomerIoPerson } from "./customerio.ts";
 //
 // The Customer.io person goes last, after the auth user: customerio-sync
 // skips any event whose auth user is gone, so no sync that starts afterwards
-// can re-create the person (customerio.ts covers one already past that check).
+// can re-create the person (customerio.ts narrows the window for one already
+// past that check).
 // The account is already gone by then, so a Customer.io failure is logged,
 // not returned.
 

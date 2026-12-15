@@ -8,8 +8,8 @@ const TRACK_API_BASE = "https://track.customer.io/api/v1";
 const REQUEST_TIMEOUT_MS = 5000;
 // customerio-sync checks the auth user once, then writes. A sync that passed
 // that check just before the auth user was deleted can re-create the person
-// after the first delete; the second delete, once such a sync has had time to
-// land, removes it again.
+// after the first delete; the second removes it again if that write has landed
+// by then, which a sync slowed by a degraded Customer.io may not have.
 const SETTLE_MS = 3000;
 
 // Deletes the person customerio-sync identifies by Supabase user id. Returns
@@ -26,7 +26,10 @@ export async function deleteCustomerIoPerson(
     return "Customer.io credentials are not configured";
   }
   // Only the second result decides: it is the one that runs last.
-  await deleteOnce(userId, creds, fetchFn);
+  const first = await deleteOnce(userId, creds, fetchFn);
+  if (first) {
+    console.warn(`[delete-account] Customer.io first delete failed: ${first}`);
+  }
   await new Promise((resolve) => setTimeout(resolve, settleMs));
   return await deleteOnce(userId, creds, fetchFn);
 }
