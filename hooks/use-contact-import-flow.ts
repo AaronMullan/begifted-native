@@ -1,7 +1,6 @@
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sentry from "@sentry/react-native";
-import { usePathname, useRouter } from "expo-router";
-import type { Href } from "expo-router";
+import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -77,15 +76,6 @@ function buildContactSeed(
 
 export function useContactImportFlow() {
   const router = useRouter();
-  const pathname = usePathname();
-
-  // Opened from the add-person screen itself (the nav +), a push would stack a
-  // second add-person screen over the first; replacing starts a fresh one in
-  // its place instead.
-  const openAddScreen = (href: Href) => {
-    if (pathname === "/contacts/add") router.replace(href);
-    else router.push(href);
-  };
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const [pickerVisible, setPickerVisible] = useState(false);
@@ -179,7 +169,7 @@ export function useContactImportFlow() {
       },
     });
 
-    openAddScreen({
+    router.push({
       pathname: "/contacts/add",
       params: {
         name: contact.name,
@@ -236,7 +226,7 @@ export function useContactImportFlow() {
       });
       setPendingContactQueue(queue);
       setPickerVisible(false);
-      openAddScreen("/contacts/add");
+      router.push("/contacts/add");
     } finally {
       setIsAddingContacts(false);
     }
@@ -260,6 +250,5 @@ export function useContactImportFlow() {
     retryImport,
     importFromFile,
     addSelectedContacts,
-    openAddScreen,
   };
 }

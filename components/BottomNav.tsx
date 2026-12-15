@@ -75,8 +75,7 @@ export default function BottomNav() {
   const startAddPerson = () => {
     // expo-contacts isn't available on web, so there is nothing to choose.
     if (Platform.OS === "web") {
-      if (pathname === "/contacts/add") router.replace("/contacts/add");
-      else router.push("/contacts/add");
+      if (pathname !== "/contacts/add") router.push("/contacts/add");
       return;
     }
     setChooserVisible(true);

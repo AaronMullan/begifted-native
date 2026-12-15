@@ -1,4 +1,5 @@
 import { View } from "react-native";
+import { usePathname, useRouter } from "expo-router";
 import AddPeopleChooserModal from "./AddPeopleChooserModal";
 import ContactPicker from "./ContactPicker";
 import ContactsAccessIntro from "./ContactsAccessIntro";
@@ -20,6 +21,8 @@ const AddPersonFlow: React.FC<AddPersonFlowProps> = ({
   chooserVisible,
   onCloseChooser,
 }) => {
+  const router = useRouter();
+  const pathname = usePathname();
   const {
     contactsLoading,
     pickerVisible,
@@ -37,13 +40,16 @@ const AddPersonFlow: React.FC<AddPersonFlowProps> = ({
     retryImport,
     addSelectedContacts,
     isAddingContacts,
-    openAddScreen,
   } = useContactImportFlow();
 
   const goToAddManually = () => {
     onCloseChooser();
     closeImportFailed();
-    openAddScreen("/contacts/add");
+    // Already on the add-person screen (opened from the nav +): stay on it.
+    // A push would stack a second one, and a replace would drop a batch in
+    // progress or an AI reply still in flight.
+    if (pathname === "/contacts/add") return;
+    router.push("/contacts/add");
   };
 
   const handleImportPress = () => {
