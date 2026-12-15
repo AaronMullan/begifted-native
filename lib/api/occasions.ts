@@ -19,8 +19,7 @@ export interface Occasion {
   recipient_id: string;
   /** Whether the occasion repeats every year (birthdays, anniversaries) or is one-time. */
   is_annual: boolean;
-  /** Outcome of the last generation run: success | no_results | error. Only
-   * the single-occasion and per-recipient fetches select it. */
+  /** Outcome of the last generation run: success | no_results | error. */
   last_generation_status?: string | null;
   /** Set while a generation run is in flight; see the column comment. */
   generation_started_at?: string | null;
@@ -40,6 +39,9 @@ type OccasionRow = {
   occasion_type: string | null;
   recipient_id: string;
   is_annual: boolean | null;
+  last_generation_status?: string | null;
+  generation_started_at?: string | null;
+  fulfilled_at?: string | null;
 };
 
 /**
@@ -77,6 +79,9 @@ async function hydrateOccasionRecipients(
       occasion_type: occasion.occasion_type || "birthday",
       recipient_id: occasion.recipient_id,
       is_annual: occasion.is_annual ?? true,
+      last_generation_status: occasion.last_generation_status,
+      generation_started_at: occasion.generation_started_at,
+      fulfilled_at: occasion.fulfilled_at,
       recipient: recipient
         ? {
             name: recipient.name,
@@ -98,7 +103,9 @@ export async function fetchOccasions(userId: string): Promise<Occasion[]> {
 
   const { data: occasionsData, error: occasionsError } = await supabase
     .from("occasions")
-    .select("id, date, occasion_type, recipient_id, is_annual")
+    .select(
+      "id, date, occasion_type, recipient_id, is_annual, last_generation_status, generation_started_at, fulfilled_at"
+    )
     .eq("user_id", userId)
     .gte("date", today.toISOString().split("T")[0])
     .order("date", { ascending: true })
