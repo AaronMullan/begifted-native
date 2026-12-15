@@ -6,6 +6,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { decodeJwt, importPKCS8, SignJWT } from "https://esm.sh/jose@5.9.6";
 import { internalErrorResponse } from "../_shared/error-response.ts";
 import { deleteStripeCustomers, type StripeCustomerRef } from "./stripe.ts";
+import { deleteCustomerIoPerson } from "./customerio.ts";
 
 // Permanently deletes the caller's account and all data they own (DEV-260).
 // We verify the caller's JWT, then delete with the service role using the
@@ -36,6 +37,11 @@ import { deleteStripeCustomers, type StripeCustomerRef } from "./stripe.ts";
 // is the worse outcome, and the user can retry. The webhook log rows that
 // carry the user's email and Stripe ids are deleted with the rest of their
 // data.
+//
+// The Customer.io person goes last, after the auth user: customerio-sync
+// skips any event whose auth user is gone, so a sync still in flight from the
+// deletes above can't re-create the person once it is removed. The account is
+// already gone by then, so a Customer.io failure is logged, not returned.
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -66,6 +72,12 @@ const stripeKeys = {
   live: Deno.env.get("STRIPE_SECRET_KEY") || undefined,
   // @ts-ignore - Deno env at runtime
   test: Deno.env.get("STRIPE_SECRET_KEY_TEST") || undefined,
+};
+const customerIo = {
+  // @ts-ignore - Deno env at runtime
+  siteId: Deno.env.get("CUSTOMERIO_SITE_ID") ?? "",
+  // @ts-ignore - Deno env at runtime
+  trackApiKey: Deno.env.get("CUSTOMERIO_TRACK_API_KEY") ?? "",
 };
 
 serve(async (req: Request) => {
@@ -163,6 +175,13 @@ serve(async (req: Request) => {
       return jsonResponse(
         { error: `Failed to delete account: ${authDeleteError.message}` },
         500
+      );
+    }
+
+    const customerIoError = await deleteCustomerIoPerson(userId, customerIo);
+    if (customerIoError) {
+      console.error(
+        `[delete-account] Customer.io person not deleted: ${customerIoError} user=${userId}`
       );
     }
 
