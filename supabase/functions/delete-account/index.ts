@@ -39,9 +39,10 @@ import { deleteCustomerIoPerson } from "./customerio.ts";
 // data.
 //
 // The Customer.io person goes last, after the auth user: customerio-sync
-// skips any event whose auth user is gone, so a sync still in flight from the
-// deletes above can't re-create the person once it is removed. The account is
-// already gone by then, so a Customer.io failure is logged, not returned.
+// skips any event whose auth user is gone, so no sync that starts afterwards
+// can re-create the person (customerio.ts covers one already past that check).
+// The account is already gone by then, so a Customer.io failure is logged,
+// not returned.
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",

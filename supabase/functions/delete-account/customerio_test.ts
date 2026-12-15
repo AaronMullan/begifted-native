@@ -21,31 +21,30 @@ Deno.test(
   "deletes the person by user id with Track API basic auth",
   async () => {
     const { calls, fetchFn } = stub(200);
-    assertEquals(await deleteCustomerIoPerson(userId, creds, fetchFn), null);
-    assertEquals(calls, [
-      {
-        url: `https://track.customer.io/api/v1/customers/${userId}`,
-        method: "DELETE",
-        auth: `Basic ${btoa("site:key")}`,
-      },
-    ]);
+    assertEquals(await deleteCustomerIoPerson(userId, creds, fetchFn, 0), null);
+    const call = {
+      url: `https://track.customer.io/api/v1/customers/${userId}`,
+      method: "DELETE",
+      auth: `Basic ${btoa("site:key")}`,
+    };
+    assertEquals(calls, [call, call]);
   }
 );
 
 Deno.test("a person Customer.io never had is not an error", async () => {
   const { fetchFn } = stub(404);
-  assertEquals(await deleteCustomerIoPerson(userId, creds, fetchFn), null);
+  assertEquals(await deleteCustomerIoPerson(userId, creds, fetchFn, 0), null);
 });
 
 Deno.test("returns the failure instead of throwing", async () => {
   const { fetchFn } = stub(500, "boom");
   assertEquals(
-    await deleteCustomerIoPerson(userId, creds, fetchFn),
+    await deleteCustomerIoPerson(userId, creds, fetchFn, 0),
     "500 boom"
   );
   const throwing = (() => Promise.reject(new Error("offline"))) as typeof fetch;
   assertEquals(
-    await deleteCustomerIoPerson(userId, creds, throwing),
+    await deleteCustomerIoPerson(userId, creds, throwing, 0),
     "offline"
   );
 });
@@ -61,4 +60,13 @@ Deno.test("reports missing credentials without calling out", async () => {
     "Customer.io credentials are not configured"
   );
   assertEquals(calls.length, 0);
+});
+
+Deno.test("a failed first attempt is cleared by the second", async () => {
+  const statuses = [500, 200];
+  const fetchFn = (() =>
+    Promise.resolve(
+      new Response("", { status: statuses.shift() })
+    )) as typeof fetch;
+  assertEquals(await deleteCustomerIoPerson(userId, creds, fetchFn, 0), null);
 });
