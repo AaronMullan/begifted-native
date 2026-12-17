@@ -21,7 +21,7 @@ import ComingUpRow from "../components/home/ComingUpRow";
 import type { DatedOccasion } from "../utils/home-occasions";
 import { daysUntil, upcomingDatedOccasions } from "../utils/home-occasions";
 
-const IDEAS_LOOKAHEAD = 10;
+const IDEAS_PEOPLE_CAP = 10;
 
 /**
  * Home › Coming up (Figma "2.3 → Home › Coming up", 7148:11929): every
@@ -45,12 +45,14 @@ export default function ComingUp() {
   const moments = upcomingDatedOccasions(occasionsData ?? []);
   // Ideas exist only inside the generation lead window, so only those
   // moments need their person's suggestions fetched.
-  // Capped like Home's lookahead so a crowded window can't fan out into
-  // dozens of parallel suggestion reads.
+  // One suggestions read per person, capped so a crowded window can't fan
+  // out into dozens of parallel reads.
+  const inWindow = moments.filter((o) => daysUntil(o.date) <= leadDays);
+  const ideaPeople = new Set(
+    [...new Set(inWindow.map((o) => o.recipient_id))].slice(0, IDEAS_PEOPLE_CAP)
+  );
   const ideas = useHomeIdeas(
-    moments
-      .filter((o) => daysUntil(o.date) <= leadDays)
-      .slice(0, IDEAS_LOOKAHEAD)
+    inWindow.filter((o) => ideaPeople.has(o.recipient_id))
   );
   const days = groupByDay(moments);
 
