@@ -1,12 +1,7 @@
 import { useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
-import {
-  Link,
-  usePathname,
-  useRootNavigationState,
-  useRouter,
-} from "expo-router";
+import { Link, usePathname, useRootNavigationState } from "expo-router";
 import { BlurView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Colors } from "../lib/colors";
@@ -19,6 +14,7 @@ import AddPersonFlow from "./AddPersonFlow";
 import AddMomentFlow from "./AddMomentFlow";
 import type { AddMomentFlowHandle } from "./AddMomentFlow";
 import AddMenu from "./nav/AddMenu";
+import { isTabPath, useTabNavigate } from "./nav/use-tab-navigate";
 import { HomeIcon, MomentsIcon, PeopleIcon, PlusIcon } from "./nav/NavIcons";
 import {
   NAV_MAX_WIDTH,
@@ -45,8 +41,8 @@ const NAV_ITEMS: NavItem[] = [
  */
 export default function BottomNav() {
   const pathname = usePathname();
-  const router = useRouter();
   const tabBeneath = useTabBeneath();
+  const tabNavigate = useTabNavigate();
   const insets = useSafeAreaInsets();
   const { user, loading: authLoading } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -81,7 +77,7 @@ export default function BottomNav() {
   const startAddPerson = () => {
     // expo-contacts isn't available on web, so there is nothing to choose.
     if (Platform.OS === "web") {
-      if (pathname !== "/contacts/add") router.push("/contacts/add");
+      if (pathname !== "/contacts/add") tabNavigate("/contacts/add");
       return;
     }
     setChooserVisible(true);
@@ -120,7 +116,14 @@ export default function BottomNav() {
                   href={item.href}
                   asChild
                   onPress={(e) => {
-                    if (interceptLeave(item.href)) e.preventDefault();
+                    if (interceptLeave(item.href)) {
+                      e.preventDefault();
+                      return;
+                    }
+                    if (!isTabPath(pathname)) {
+                      e.preventDefault();
+                      tabNavigate(item.href);
+                    }
                   }}
                 >
                   <Pressable
@@ -225,36 +228,29 @@ type NavState = {
   routes: { name: string; state?: NavState }[];
 };
 
-// The tab navigator sits under expo-router's own root route, not at the top of
-// the root state.
+// The tab navigator nearest below the focused screen: it sits under
+// expo-router's own root route, and a stack can hold an older one further down.
 function findTabsRoute(
   state: NavState | undefined
 ): { name: string; state?: NavState } | undefined {
-  for (const route of state?.routes ?? []) {
-    if (route.name === "(tabs)") return route;
-    const nested = findTabsRoute(route.state);
-    if (nested) return nested;
+  if (!state) return undefined;
+  const top = state.index ?? state.routes.length - 1;
+  const focused = state.routes[top];
+  if (focused?.name === "(tabs)") return focused;
+  const nested = findTabsRoute(focused?.state);
+  if (nested) return nested;
+  for (let i = top - 1; i >= 0; i--) {
+    if (state.routes[i].name === "(tabs)") return state.routes[i];
   }
   return undefined;
 }
-
-const TAB_PATH_PREFIXES = [
-  "/dashboard",
-  "/contacts",
-  "/calendar",
-  "/notifications",
-  "/settings",
-];
 
 function isRouteActive(
   item: NavItem,
   pathname: string,
   tabBeneath: NavItem["key"] | undefined
 ) {
-  const onTabPath =
-    pathname === "/" ||
-    TAB_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix));
-  if (!onTabPath) return item.key === tabBeneath;
+  if (!isTabPath(pathname)) return item.key === tabBeneath;
 
   if (item.key === "dashboard") {
     // Treat both / and /dashboard as home
