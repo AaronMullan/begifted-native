@@ -51,7 +51,7 @@ export default function Dashboard() {
   const occasions = occasionsData ?? [];
 
   const isLoading = loadingRecipients || loadingOccasions;
-  const dateOrder = groupHomeOccasions(occasions);
+  const groups = groupHomeOccasions(occasions);
 
   const { data: preferences } = useUserPreferences();
   const { dismissed, dismiss } = useHomeMessageDismissals();
@@ -59,18 +59,12 @@ export default function Dashboard() {
   // moments cover every message Home could show; this bounds the per-person
   // suggestion fetches.
   const ideas = useHomeIdeas(
-    dateOrder.hero
-      ? [dateOrder.hero, ...dateOrder.nextUp, ...dateOrder.horizon].slice(
+    groups.hero
+      ? [groups.hero, ...groups.nextUp, ...groups.horizon].slice(
           0,
           IDEAS_LOOKAHEAD
         )
       : []
-  );
-  // When several moments share the soonest day, the one with ideas ready
-  // leads: it has more to do. Date order is otherwise untouched.
-  const groups = groupHomeOccasions(
-    occasions,
-    (o) => (ideas.get(o.id)?.count ?? 0) > 0
   );
   // The stack is the lead moment and the next ones in date order; whichever
   // was tapped open shows as the card, the soonest until one is.

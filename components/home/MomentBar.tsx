@@ -48,15 +48,17 @@ const MomentBar: React.FC<MomentBarProps> = ({
     occasion.recipient?.birthday
   );
   const days = daysUntil(occasion.date);
-  const when = sameDay
-    ? `also ${formatOccasionDate(occasion.date, { month: "short" })}`
-    : approximate
-      ? approximateTimingPhrase(approximate)
-      : days === 0
-        ? "today"
-        : days === 1
-          ? "tomorrow"
-          : `in ${days} days`;
+  // An approximate birthday never shows an exact date.
+  const when =
+    sameDay && !approximate
+      ? `also ${formatOccasionDate(occasion.date, { month: "short" })}`
+      : approximate
+        ? approximateTimingPhrase(approximate)
+        : days === 0
+          ? "today"
+          : days === 1
+            ? "tomorrow"
+            : `in ${days} days`;
   const title = `${possessive(firstName(recipientName))} ${occasionType}`;
 
   return (

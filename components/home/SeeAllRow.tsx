@@ -25,9 +25,13 @@ const SeeAllRow: React.FC<SeeAllRowProps> = ({
   const router = useRouter();
   return (
     <View style={styles.row}>
-      <Text style={styles.more} numberOfLines={1}>
-        {moreThisMonth > 0 ? `${moreThisMonth} more in ${monthName}` : ""}
-      </Text>
+      {moreThisMonth > 0 ? (
+        <Text style={styles.more} numberOfLines={1}>
+          {moreThisMonth} more in {monthName}
+        </Text>
+      ) : (
+        <View />
+      )}
       <Pressable
         onPress={() => router.push("/coming-up")}
         accessibilityRole="button"

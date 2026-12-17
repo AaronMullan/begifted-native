@@ -21,6 +21,8 @@ import ComingUpRow from "../components/home/ComingUpRow";
 import type { DatedOccasion } from "../utils/home-occasions";
 import { daysUntil, upcomingDatedOccasions } from "../utils/home-occasions";
 
+const IDEAS_LOOKAHEAD = 10;
+
 /**
  * Home › Coming up (Figma "2.3 → Home › Coming up", 7148:11929): every
  * upcoming moment in date order, grouped by day. It sits above the tabs, so
@@ -43,8 +45,12 @@ export default function ComingUp() {
   const moments = upcomingDatedOccasions(occasionsData ?? []);
   // Ideas exist only inside the generation lead window, so only those
   // moments need their person's suggestions fetched.
+  // Capped like Home's lookahead so a crowded window can't fan out into
+  // dozens of parallel suggestion reads.
   const ideas = useHomeIdeas(
-    moments.filter((o) => daysUntil(o.date) <= leadDays)
+    moments
+      .filter((o) => daysUntil(o.date) <= leadDays)
+      .slice(0, IDEAS_LOOKAHEAD)
   );
   const days = groupByDay(moments);
 
@@ -61,7 +67,10 @@ export default function ComingUp() {
         ]}
       >
         <Pressable
-          onPress={() => router.back()}
+          // Opened cold (no Home beneath), back has nowhere to go.
+          onPress={() =>
+            router.canGoBack() ? router.back() : router.dismissTo("/dashboard")
+          }
           accessibilityRole="button"
           accessibilityLabel="Back to Home"
           hitSlop={12}
@@ -79,7 +88,7 @@ export default function ComingUp() {
             onRetry={refetch}
             retrying={isFetching}
           />
-        ) : isLoading ? (
+        ) : authLoading || isLoading ? (
           <StateMessage
             loading
             message={StateCopy.inProgress("your upcoming moments")}
@@ -89,7 +98,9 @@ export default function ComingUp() {
         ) : (
           days.map((day) => (
             <View key={day.date} style={styles.day}>
-              <Text style={styles.dayLabel}>{dayLabel(day.date)}</Text>
+              <Text style={styles.dayLabel} accessibilityRole="header">
+                {dayLabel(day.date)}
+              </Text>
               {day.moments.map((occasion) => {
                 const state = giftIdeasEmptyState({
                   occasion,
@@ -105,8 +116,11 @@ export default function ComingUp() {
                     key={occasion.id}
                     occasion={occasion}
                     ideas={ideas.get(occasion.id)}
+                    // Until the person's ideas arrive, "finding ideas" could be
+                    // wrong.
                     findingIdeas={
-                      state === "generating" || state === "scheduled"
+                      ideas.has(occasion.id) &&
+                      (state === "generating" || state === "scheduled")
                     }
                   />
                 );

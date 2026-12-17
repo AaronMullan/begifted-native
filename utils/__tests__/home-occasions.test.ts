@@ -21,22 +21,10 @@ describe("groupHomeOccasions", () => {
     occasion("d", isoInDays(20)),
   ];
 
-  it("keeps date order without a preference", () => {
+  it("keeps date order, same-day moments included", () => {
     const groups = groupHomeOccasions(occasions);
     expect(groups.hero?.id).toBe("a");
     expect(groups.nextUp.map((o) => o.id)).toEqual(["b", "c"]);
-    expect(groups.horizon.map((o) => o.id)).toEqual(["d"]);
-  });
-
-  it("leads with the preferred moment on the soonest day", () => {
-    const groups = groupHomeOccasions(occasions, (o) => o.id === "c");
-    expect(groups.hero?.id).toBe("c");
-    expect(groups.nextUp.map((o) => o.id)).toEqual(["a", "b"]);
-  });
-
-  it("never pulls a later day ahead", () => {
-    const groups = groupHomeOccasions(occasions, (o) => o.id === "d");
-    expect(groups.hero?.id).toBe("a");
     expect(groups.horizon.map((o) => o.id)).toEqual(["d"]);
   });
 

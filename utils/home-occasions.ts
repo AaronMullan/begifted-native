@@ -18,18 +18,8 @@ const NEXT_UP_COUNT = 2;
  * be counted down to, so they stay off Home entirely (they remain editable on
  * the recipient profile).
  */
-export function groupHomeOccasions(
-  occasions: Occasion[],
-  /** Among moments on the soonest day, the first this accepts leads. */
-  preferLead?: (occasion: DatedOccasion) => boolean
-): HomeOccasionGroups {
+export function groupHomeOccasions(occasions: Occasion[]): HomeOccasionGroups {
   const dated = upcomingDatedOccasions(occasions);
-  if (preferLead && dated.length > 1) {
-    const preferred = dated.findIndex(
-      (o) => o.date === dated[0].date && preferLead(o)
-    );
-    if (preferred > 0) dated.unshift(...dated.splice(preferred, 1));
-  }
   return {
     hero: dated[0] ?? null,
     nextUp: dated.slice(HERO_COUNT, HERO_COUNT + NEXT_UP_COUNT),
