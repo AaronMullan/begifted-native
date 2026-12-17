@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { View, StyleSheet, ScrollView } from "react-native";
 import { Text } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -8,8 +9,7 @@ import { useAuth } from "../../hooks/use-auth";
 import { useRecipients } from "../../hooks/use-recipients";
 import { useOccasions } from "../../hooks/use-occasions";
 import { groupHomeOccasions } from "../../utils/home-occasions";
-import UpNextCard from "../../components/home/UpNextCard";
-import MomentBar from "../../components/home/MomentBar";
+import MomentStack from "../../components/home/MomentStack";
 import HomeMessageCard from "../../components/home/HomeMessageCard";
 import OnTheHorizonGrid from "../../components/home/OnTheHorizonGrid";
 import { useHomeIdeas } from "../../hooks/use-home-ideas";
@@ -65,12 +65,19 @@ export default function Dashboard() {
         )
       : []
   );
-  const leadIdeas = groups.hero ? ideas.get(groups.hero.id) : undefined;
+  // The stack is the lead moment and the next ones in date order; whichever
+  // was tapped open shows as the card, the soonest until one is.
+  const [openId, setOpenId] = useState<string | null>(null);
+  const stack = groups.hero ? [groups.hero, ...groups.nextUp] : [];
+  // A moment that left the stack (removed, passed, pushed out by a sooner one)
+  // must not reopen on its own if it comes back.
+  if (openId && !stack.some((o) => o.id === openId)) setOpenId(null);
+  const openMoment = stack.find((o) => o.id === openId) ?? stack[0] ?? null;
   // "Finding ideas" is the Gift Ideas list's own verdict for an empty set:
   // a run is in flight, or the occasion is inside the lead window and due one.
-  const leadState = groups.hero
+  const leadState = openMoment
     ? giftIdeasEmptyState({
-        occasion: groups.hero,
+        occasion: openMoment,
         leadDays: preferences?.notification_lead_days ?? DEFAULT_LEAD_DAYS,
         remindersEnabled: preferences?.occasion_reminders_enabled !== false,
         clientGenerating: false,
@@ -81,7 +88,11 @@ export default function Dashboard() {
   const message =
     groups.hero && dismissed
       ? pickHomeMessage({
-          occasions: [...groups.nextUp, ...groups.horizon],
+          // Every moment but the one open as the card, in date order.
+          occasions: [
+            ...stack.filter((o) => o.id !== openMoment?.id),
+            ...groups.horizon,
+          ],
           ideasByOccasion: ideas,
           dismissed,
         })
@@ -175,19 +186,16 @@ export default function Dashboard() {
         contentInsetAdjustmentBehavior="never"
       >
         <View style={styles.content}>
-          {groups.hero && (
-            <View style={styles.upNext}>
-              <UpNextCard
-                occasion={groups.hero}
-                ideas={leadIdeas}
-                findingIdeas={
-                  leadState === "generating" || leadState === "scheduled"
-                }
-              />
-              {groups.nextUp.map((occasion) => (
-                <MomentBar key={occasion.id} occasion={occasion} />
-              ))}
-            </View>
+          {openMoment && (
+            <MomentStack
+              moments={stack}
+              openId={openMoment.id}
+              onOpen={setOpenId}
+              ideas={ideas}
+              findingIdeas={
+                leadState === "generating" || leadState === "scheduled"
+              }
+            />
           )}
           {message && (
             <View style={styles.message}>
@@ -250,9 +258,6 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.homeBottomInset,
     backgroundColor: "transparent",
     alignSelf: "stretch",
-  },
-  upNext: {
-    gap: Spacing.upNextStackGap,
   },
   message: {
     marginTop: Spacing.upNextToMessage,
