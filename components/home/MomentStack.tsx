@@ -1,4 +1,5 @@
-import { StyleSheet } from "react-native";
+import { useEffect, useState } from "react";
+import { AccessibilityInfo, StyleSheet } from "react-native";
 import Animated, {
   FadeIn,
   FadeOut,
@@ -6,7 +7,6 @@ import Animated, {
   LinearTransition,
   ReduceMotion,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
@@ -44,27 +44,27 @@ const MomentStack: React.FC<MomentStackProps> = ({
   ideas,
   findingIdeas,
 }) => {
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useReduceMotionSetting();
   const stackOpacity = useSharedValue(1);
   const stackFade = useAnimatedStyle(() => ({ opacity: stackOpacity.get() }));
 
-  // Reduce Motion gets a 150ms crossfade of the whole stack: no spring, no
-  // staging. Reanimated skips layout animations under Reduce Motion, so the
-  // fade is driven directly and opts back in.
-  const handleOpen = (occasionId: string) => {
-    if (!reduceMotion) {
-      onOpen(occasionId);
-      return;
+  const handleOpen = (occasion: DatedOccasion) => {
+    onOpen(occasion.id);
+    AccessibilityInfo.announceForAccessibility(
+      `${occasion.recipient?.name ?? "This moment"} is now the main card`
+    );
+    // Reduce Motion gets a 150ms fade of the swapped stack: no spring, no
+    // staging. Reanimated skips layout animations under Reduce Motion, so the
+    // fade is driven directly and opts back in.
+    if (reduceMotion) {
+      stackOpacity.set(0);
+      stackOpacity.set(
+        withTiming(1, {
+          duration: CROSSFADE_MS,
+          reduceMotion: ReduceMotion.Never,
+        })
+      );
     }
-    const half = {
-      duration: CROSSFADE_MS / 2,
-      reduceMotion: ReduceMotion.Never,
-    };
-    stackOpacity.set(withTiming(0, half));
-    setTimeout(() => {
-      onOpen(occasionId);
-      stackOpacity.set(withTiming(1, half));
-    }, CROSSFADE_MS / 2);
   };
 
   const layout = reduceMotion ? undefined : GROW_SPRING;
@@ -99,7 +99,7 @@ const MomentStack: React.FC<MomentStackProps> = ({
             >
               <MomentBar
                 occasion={occasion}
-                onPress={() => handleOpen(occasion.id)}
+                onPress={() => handleOpen(occasion)}
               />
             </Animated.View>
           )
@@ -114,5 +114,28 @@ const styles = StyleSheet.create({
     gap: Spacing.upNextStackGap,
   },
 });
+
+/**
+ * The live Reduce Motion setting. Reanimated's useReducedMotion is fixed at
+ * launch, so turning the setting on in iOS Settings would not reach the app.
+ */
+function useReduceMotionSetting(): boolean {
+  const [enabled, setEnabled] = useState(false);
+  useEffect(() => {
+    let mounted = true;
+    AccessibilityInfo.isReduceMotionEnabled().then((value) => {
+      if (mounted) setEnabled(value);
+    });
+    const subscription = AccessibilityInfo.addEventListener(
+      "reduceMotionChanged",
+      setEnabled
+    );
+    return () => {
+      mounted = false;
+      subscription.remove();
+    };
+  }, []);
+  return enabled;
+}
 
 export default MomentStack;

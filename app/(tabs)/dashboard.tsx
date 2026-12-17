@@ -69,6 +69,9 @@ export default function Dashboard() {
   // was tapped open shows as the card, the soonest until one is.
   const [openId, setOpenId] = useState<string | null>(null);
   const stack = groups.hero ? [groups.hero, ...groups.nextUp] : [];
+  // A moment that left the stack (removed, passed, pushed out by a sooner one)
+  // must not reopen on its own if it comes back.
+  if (openId && !stack.some((o) => o.id === openId)) setOpenId(null);
   const openMoment = stack.find((o) => o.id === openId) ?? stack[0] ?? null;
   // "Finding ideas" is the Gift Ideas list's own verdict for an empty set:
   // a run is in flight, or the occasion is inside the lead window and due one.
@@ -85,7 +88,11 @@ export default function Dashboard() {
   const message =
     groups.hero && dismissed
       ? pickHomeMessage({
-          occasions: [...groups.nextUp, ...groups.horizon],
+          // Every moment but the one open as the card, in date order.
+          occasions: [
+            ...stack.filter((o) => o.id !== openMoment?.id),
+            ...groups.horizon,
+          ],
           ideasByOccasion: ideas,
           dismissed,
         })

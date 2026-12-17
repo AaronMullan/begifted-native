@@ -51,7 +51,8 @@ const MomentBar: React.FC<MomentBarProps> = ({ occasion, onPress }) => {
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${when}`}
-      accessibilityHint="Shows this moment in the card above"
+      accessibilityHint="Opens this moment as the main card"
+      accessibilityState={{ expanded: false }}
       style={({ pressed }) => [
         styles.bar,
         { backgroundColor: recipientMarkerColor(occasion.recipient_id) },
