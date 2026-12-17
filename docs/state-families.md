@@ -50,7 +50,8 @@ a contacts import whose read (or permission request) errors.
 Every `makeMutationHandlers` hook (moment save/add/birthday move, profile,
 recipient), the recipient update note, the About-tab photo and birthday,
 the gift action drawer, Settings → Gifting / Notifications / Profile photo and
-password, and the reset-password form.
+password, and the reset-password form. The two password forms show
+`StateCopy.passwordLeaked` instead when the password is in a known breach.
 
 **Recoverable failure (delete)** — `StateCopy.deleteFailed(thing)`, naming
 what was being deleted. A person (People card and recipient profile), an

@@ -19,6 +19,9 @@ export const StateCopy = {
   loadFailed: (thing: string) =>
     `Sorry for the inconvenience. We couldn't load ${thing}.`,
   saveFailed: (thing: string) => `We couldn't save ${thing}.`,
+  /** A new password found in a known breach; "elsewhere" because it isn't ours. */
+  passwordLeaked:
+    "That password has shown up in a data breach elsewhere. Choose a different one.",
   deleteFailed: (thing: string) => `We couldn't delete ${thing}. Try again.`,
   sendFailed: "We couldn't send your message. Try again.",
   /** A person opened by link or back-navigation after they were deleted. */
