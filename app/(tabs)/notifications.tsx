@@ -101,7 +101,8 @@ export default function NotificationsScreen() {
       const query = occasionId
         ? `?tab=gifts&occasionId=${occasionId}`
         : `?tab=gifts`;
-      router.push(`/contacts/${recipientId}${query}`);
+      // Above the tabs, so back returns to Notifications.
+      router.push(`/person/${recipientId}${query}`);
     }
   }
 
