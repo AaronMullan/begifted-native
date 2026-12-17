@@ -10,6 +10,7 @@ import { useRecipients } from "../../hooks/use-recipients";
 import { useOccasions } from "../../hooks/use-occasions";
 import { groupHomeOccasions } from "../../utils/home-occasions";
 import MomentStack from "../../components/home/MomentStack";
+import SeeAllRow from "../../components/home/SeeAllRow";
 import HomeMessageCard from "../../components/home/HomeMessageCard";
 import OnTheHorizonGrid from "../../components/home/OnTheHorizonGrid";
 import { useHomeIdeas } from "../../hooks/use-home-ideas";
@@ -50,7 +51,7 @@ export default function Dashboard() {
   const occasions = occasionsData ?? [];
 
   const isLoading = loadingRecipients || loadingOccasions;
-  const groups = groupHomeOccasions(occasions);
+  const dateOrder = groupHomeOccasions(occasions);
 
   const { data: preferences } = useUserPreferences();
   const { dismissed, dismiss } = useHomeMessageDismissals();
@@ -58,12 +59,18 @@ export default function Dashboard() {
   // moments cover every message Home could show; this bounds the per-person
   // suggestion fetches.
   const ideas = useHomeIdeas(
-    groups.hero
-      ? [groups.hero, ...groups.nextUp, ...groups.horizon].slice(
+    dateOrder.hero
+      ? [dateOrder.hero, ...dateOrder.nextUp, ...dateOrder.horizon].slice(
           0,
           IDEAS_LOOKAHEAD
         )
       : []
+  );
+  // When several moments share the soonest day, the one with ideas ready
+  // leads: it has more to do. Date order is otherwise untouched.
+  const groups = groupHomeOccasions(
+    occasions,
+    (o) => (ideas.get(o.id)?.count ?? 0) > 0
   );
   // The stack is the lead moment and the next ones in date order; whichever
   // was tapped open shows as the card, the soonest until one is.
@@ -73,6 +80,19 @@ export default function Dashboard() {
   // must not reopen on its own if it comes back.
   if (openId && !stack.some((o) => o.id === openId)) setOpenId(null);
   const openMoment = stack.find((o) => o.id === openId) ?? stack[0] ?? null;
+  // Four or more moments: everything past the stack is one tap away in
+  // Coming up. The count is moments, not people.
+  const lastStacked = stack[stack.length - 1];
+  const seeAll =
+    lastStacked && groups.horizon.length > 0
+      ? {
+          total: stack.length + groups.horizon.length,
+          monthName: monthName(lastStacked.date),
+          moreThisMonth: groups.horizon.filter(
+            (o) => o.date.slice(0, 7) === lastStacked.date.slice(0, 7)
+          ).length,
+        }
+      : null;
   // "Finding ideas" is the Gift Ideas list's own verdict for an empty set:
   // a run is in flight, or the occasion is inside the lead window and due one.
   const leadState = openMoment
@@ -197,8 +217,17 @@ export default function Dashboard() {
               }
             />
           )}
+          {seeAll && (
+            <View style={styles.seeAll}>
+              <SeeAllRow
+                total={seeAll.total}
+                monthName={seeAll.monthName}
+                moreThisMonth={seeAll.moreThisMonth}
+              />
+            </View>
+          )}
           {message && (
-            <View style={styles.message}>
+            <View style={seeAll ? styles.messageAfterSeeAll : styles.message}>
               <HomeMessageCard message={message} onOpen={dismiss} />
             </View>
           )}
@@ -262,6 +291,12 @@ const styles = StyleSheet.create({
   message: {
     marginTop: Spacing.upNextToMessage,
   },
+  seeAll: {
+    marginTop: Spacing.upNextToSeeAll,
+  },
+  messageAfterSeeAll: {
+    marginTop: Spacing.seeAllToMessage,
+  },
   horizonGap: {
     flexGrow: 1,
     minHeight: Spacing.upNextToHorizonMin,
@@ -277,3 +312,9 @@ const styles = StyleSheet.create({
     color: Colors.black,
   },
 });
+
+/** "December" for a YYYY-MM-DD date. */
+function monthName(isoDate: string): string {
+  const [y, m] = isoDate.split("-").map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString("en-US", { month: "long" });
+}

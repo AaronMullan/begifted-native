@@ -56,6 +56,7 @@ const MomentStack: React.FC<MomentStackProps> = ({
   findingIdeas,
 }) => {
   const reduceMotion = useReduceMotionSetting();
+  const openDate = moments.find((o) => o.id === openId)?.date;
   const stackOpacity = useSharedValue(1);
   const stackFade = useAnimatedStyle(() => ({ opacity: stackOpacity.get() }));
 
@@ -120,6 +121,7 @@ const MomentStack: React.FC<MomentStackProps> = ({
             >
               <MomentBar
                 occasion={occasion}
+                sameDay={occasion.date === openDate}
                 onPress={() => handleOpen(occasion)}
               />
             </Animated.View>

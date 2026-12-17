@@ -49,6 +49,11 @@ export const Spacing = {
   upNextToMessage: 29,
   /** Least space above On The Horizon; it grows to anchor the section low. */
   upNextToHorizonMin: 28,
+  // Busy Home (Figma "Level 4 · Busy", 7148:15756).
+  /** From the last moment bar to the "See all" row. */
+  upNextToSeeAll: 10,
+  /** From the "See all" row to the message. */
+  seeAllToMessage: 14,
 
   // Form/settings rhythm tokens from the hand-off spacing spec. The Home
   // screen keeps its own measured tokens above — don't swap one set for the
