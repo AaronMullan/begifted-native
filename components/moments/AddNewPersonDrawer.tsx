@@ -37,9 +37,19 @@ export const AddNewPersonDrawer: React.FC<AddNewPersonDrawerProps> = ({
     useRef<React.ComponentRef<typeof BottomSheetTextInput>>(null);
   const [note, setNote] = useState("");
 
+  // dismiss() on a modal that isn't open leaves gorhom treating it as
+  // presented, and every later present() does nothing. Callers dismiss on
+  // every route change, so only a sheet that was presented is dismissed.
+  const presentedRef = useRef(false);
+
   useImperativeHandle(handleRef, () => ({
-    present: () => sheetRef.current?.present(),
-    dismiss: () => sheetRef.current?.dismiss(),
+    present: () => {
+      presentedRef.current = true;
+      sheetRef.current?.present();
+    },
+    dismiss: () => {
+      if (presentedRef.current) sheetRef.current?.dismiss();
+    },
   }));
 
   const handleSend = () => {
@@ -58,7 +68,10 @@ export const AddNewPersonDrawer: React.FC<AddNewPersonDrawerProps> = ({
       android_keyboardInputMode="adjustResize"
       handleIndicatorStyle={styles.sheetHandle}
       backgroundStyle={styles.sheetBackground}
-      onDismiss={() => setNote("")}
+      onDismiss={() => {
+        presentedRef.current = false;
+        setNote("");
+      }}
     >
       <BottomSheetView>
         <Pressable

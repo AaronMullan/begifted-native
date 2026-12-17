@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useRef } from "react";
-import { usePathname } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import { useTabNavigate } from "./nav/use-tab-navigate";
 import { useRecipients } from "../hooks/use-recipients";
 import { useAllOccasions } from "../hooks/use-occasions";
@@ -30,6 +30,7 @@ const AddMomentFlow: React.FC<AddMomentFlowProps> = ({
   handleRef,
   onNoPeople,
 }) => {
+  const router = useRouter();
   const tabNavigate = useTabNavigate();
   const { data: recipientsData } = useRecipients();
   const recipients = recipientsData ?? [];
@@ -66,7 +67,8 @@ const AddMomentFlow: React.FC<AddMomentFlowProps> = ({
 
   const handleSelectPerson = (person: SelectPersonRow) => {
     selectPersonRef.current?.dismiss();
-    tabNavigate(`/contacts/${person.id}?addOccasion=true`);
+    // Above the tabs, so back returns to the screen the + was tapped on.
+    router.push(`/person/${person.id}?addOccasion=true`);
   };
 
   const handleAddNewPerson = () => {
