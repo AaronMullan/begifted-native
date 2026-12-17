@@ -59,7 +59,7 @@ const HomeMessageCard: React.FC<HomeMessageCardProps> = ({
   const handlePress = () => {
     onOpen(message.key);
     router.push(
-      `/contacts/${occasion.recipient_id}?tab=gifts&occasionId=${occasion.id}`
+      `/person/${occasion.recipient_id}?tab=gifts&occasionId=${occasion.id}`
     );
   };
 

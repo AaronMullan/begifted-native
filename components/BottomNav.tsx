@@ -1,7 +1,12 @@
 import { useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
-import { Link, usePathname, useRouter } from "expo-router";
+import {
+  Link,
+  usePathname,
+  useRootNavigationState,
+  useRouter,
+} from "expo-router";
 import { BlurView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Colors } from "../lib/colors";
@@ -41,6 +46,7 @@ const NAV_ITEMS: NavItem[] = [
 export default function BottomNav() {
   const pathname = usePathname();
   const router = useRouter();
+  const tabBeneath = useTabBeneath();
   const insets = useSafeAreaInsets();
   const { user, loading: authLoading } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -104,7 +110,7 @@ export default function BottomNav() {
             />
             <View style={[StyleSheet.absoluteFill, styles.glass]} />
             {NAV_ITEMS.map((item) => {
-              const isActive = isRouteActive(item, pathname);
+              const isActive = isRouteActive(item, pathname, tabBeneath);
               const tint = isActive
                 ? Colors.brand.darkTeal
                 : Colors.brand.mediumTeal;
@@ -192,7 +198,64 @@ export default function BottomNav() {
   );
 }
 
-function isRouteActive(item: NavItem, pathname: string) {
+const TAB_ROUTE_TO_ITEM: Record<string, NavItem["key"]> = {
+  dashboard: "dashboard",
+  contacts: "people",
+  calendar: "moments",
+};
+
+/**
+ * The nav item for the tab under a screen pushed above the tabs (gift ideas or
+ * a person opened from Home). Those routes' paths name no tab, but the user
+ * never left the tab they came from, so it stays selected.
+ */
+function useTabBeneath(): NavItem["key"] | undefined {
+  const tabsRoute = findTabsRoute(useRootNavigationState());
+  if (!tabsRoute) return undefined;
+  const tabsState = tabsRoute.state;
+  // Before the tab navigator reports its own state it sits on its initial tab.
+  const tabName = tabsState
+    ? tabsState.routes[tabsState.index ?? 0]?.name
+    : "dashboard";
+  return tabName ? TAB_ROUTE_TO_ITEM[tabName] : undefined;
+}
+
+type NavState = {
+  index?: number;
+  routes: { name: string; state?: NavState }[];
+};
+
+// The tab navigator sits under expo-router's own root route, not at the top of
+// the root state.
+function findTabsRoute(
+  state: NavState | undefined
+): { name: string; state?: NavState } | undefined {
+  for (const route of state?.routes ?? []) {
+    if (route.name === "(tabs)") return route;
+    const nested = findTabsRoute(route.state);
+    if (nested) return nested;
+  }
+  return undefined;
+}
+
+const TAB_PATH_PREFIXES = [
+  "/dashboard",
+  "/contacts",
+  "/calendar",
+  "/notifications",
+  "/settings",
+];
+
+function isRouteActive(
+  item: NavItem,
+  pathname: string,
+  tabBeneath: NavItem["key"] | undefined
+) {
+  const onTabPath =
+    pathname === "/" ||
+    TAB_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+  if (!onTabPath) return item.key === tabBeneath;
+
   if (item.key === "dashboard") {
     // Treat both / and /dashboard as home
     return pathname === "/" || pathname.startsWith("/dashboard");

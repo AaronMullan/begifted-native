@@ -33,7 +33,7 @@ export default function OccasionOverflowMenu({
 
   const handleEdit = () => {
     closeMenu();
-    router.push(`/contacts/${occasion.recipient_id}?tab=details`);
+    router.push(`/person/${occasion.recipient_id}?tab=details`);
   };
 
   return (
