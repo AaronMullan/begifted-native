@@ -48,6 +48,7 @@ import { Spacing } from "../../../lib/spacing";
 import GradientBackground from "../../../components/GradientBackground";
 import DeleteAccountDialog from "../../../components/DeleteAccountDialog";
 import StateMessage from "../../../components/StateMessage";
+import { passwordSaveError } from "../../../lib/password-errors";
 import { StateCopy } from "../../../lib/state-copy";
 import { joinName, nameColumns, splitFullName } from "../../../lib/name-parts";
 
@@ -286,7 +287,7 @@ export default function ProfileSettings() {
       const message =
         err instanceof Error && /reauthentication|session/i.test(err.message)
           ? "For security, sign out and back in, then try again."
-          : StateCopy.saveFailed("your new password");
+          : passwordSaveError(err);
       showSnackbar(message);
     } finally {
       setChangingPassword(false);
