@@ -264,7 +264,8 @@ export default function Calendar() {
       addMomentRef.current?.present();
       return;
     }
-    router.push(`/contacts/${person.id}?addOccasion=true`);
+    // Above the tabs, so Moments stays selected and back returns here.
+    router.push(`/person/${person.id}?addOccasion=true`);
   }
 
   function handleAddNewPerson() {
@@ -306,7 +307,7 @@ export default function Calendar() {
 
   function handleOccasionPress(occasion: Occasion) {
     router.push(
-      `/contacts/${occasion.recipient_id}?tab=gifts&occasionId=${occasion.id}`
+      `/person/${occasion.recipient_id}?tab=gifts&occasionId=${occasion.id}`
     );
   }
 
