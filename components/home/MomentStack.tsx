@@ -13,6 +13,12 @@ import Animated, {
 import { Spacing } from "../../lib/spacing";
 import type { DatedOccasion } from "../../utils/home-occasions";
 import type { OccasionIdeas } from "../../utils/home-message";
+import {
+  formatOccasionType,
+  possessive,
+  stripRecipientName,
+} from "../../utils/home-occasions";
+import { firstName } from "../../lib/format-name";
 import UpNextCard from "./UpNextCard";
 import MomentBar from "./MomentBar";
 
@@ -29,8 +35,13 @@ type MomentStackProps = {
 
 // One shared spring moves every row, so the card and the bar trade heights and
 // the stack barely changes size (Figma "05 · Grow in place").
-const GROW_SPRING = LinearTransition.springify(350).dampingRatio(0.82);
+// These opt out of Reanimated's own Reduce Motion check, which is fixed at
+// launch; the live setting below decides instead.
+const GROW_SPRING = LinearTransition.springify(350)
+  .dampingRatio(0.82)
+  .reduceMotion(ReduceMotion.Never);
 const CROSSFADE_MS = 150;
+const ANNOUNCE_DELAY_MS = 400;
 
 /**
  * The lead card with the next moments as bars below it. Tapping a bar grows
@@ -50,9 +61,13 @@ const MomentStack: React.FC<MomentStackProps> = ({
 
   const handleOpen = (occasion: DatedOccasion) => {
     onOpen(occasion.id);
-    AccessibilityInfo.announceForAccessibility(
-      `${occasion.recipient?.name ?? "This moment"} is now the main card`
-    );
+    // After the swap commits: the tapped bar unmounts, and VoiceOver's focus
+    // move would cut off an announcement queued before it.
+    setTimeout(() => {
+      AccessibilityInfo.announceForAccessibility(
+        `${momentTitle(occasion)} is now the main card`
+      );
+    }, ANNOUNCE_DELAY_MS);
     // Reduce Motion gets a 150ms fade of the swapped stack: no spring, no
     // staging. Reanimated skips layout animations under Reduce Motion, so the
     // fade is driven directly and opts back in.
@@ -68,9 +83,15 @@ const MomentStack: React.FC<MomentStackProps> = ({
   };
 
   const layout = reduceMotion ? undefined : GROW_SPRING;
-  const cardIn = reduceMotion ? undefined : FadeIn.duration(220).delay(120);
-  const barIn = reduceMotion ? undefined : FadeIn.duration(180).delay(120);
-  const out = reduceMotion ? undefined : FadeOut.duration(120);
+  const cardIn = reduceMotion
+    ? undefined
+    : FadeIn.duration(220).delay(120).reduceMotion(ReduceMotion.Never);
+  const barIn = reduceMotion
+    ? undefined
+    : FadeIn.duration(180).delay(120).reduceMotion(ReduceMotion.Never);
+  const out = reduceMotion
+    ? undefined
+    : FadeOut.duration(120).reduceMotion(ReduceMotion.Never);
 
   return (
     // Home's first render shows the stack as it is, without fading in.
@@ -114,6 +135,13 @@ const styles = StyleSheet.create({
     gap: Spacing.upNextStackGap,
   },
 });
+
+function momentTitle(occasion: DatedOccasion): string {
+  const name = occasion.recipient?.name ?? "Someone";
+  return `${possessive(firstName(name))} ${formatOccasionType(
+    stripRecipientName(occasion.occasion_type, name)
+  )}`;
+}
 
 /**
  * The live Reduce Motion setting. Reanimated's useReducedMotion is fixed at
