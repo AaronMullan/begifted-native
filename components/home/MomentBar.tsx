@@ -4,6 +4,7 @@ import { Colors } from "../../lib/colors";
 import { Typography } from "../../lib/typography";
 import { firstName } from "../../lib/format-name";
 import { recipientMarkerColor } from "../../lib/recipient-color";
+import { formatOccasionDate } from "../../utils/occasion-dates";
 import type { DatedOccasion } from "../../utils/home-occasions";
 import {
   daysUntil,
@@ -20,14 +21,24 @@ type MomentBarProps = {
   occasion: DatedOccasion;
   /** Grows this moment into the lead card where it sits. */
   onPress: () => void;
+  /** Falls on the lead card's day: shown in the card's color, "also Dec 25". */
+  sameDay?: boolean;
 };
+
+// The lead card's dark teal as it reads in the frame's same-day bar
+// ("bar · Sam & Lee's Anniversary", 7148:15782).
+const SAME_DAY_BAR = "#3E5F69";
 
 /**
  * One of the next moments below the lead card (Figma "bar · Jimbob's
  * Birthday", 7148:11049), in the person's calendar marker color so it matches
  * their dots on Moments.
  */
-const MomentBar: React.FC<MomentBarProps> = ({ occasion, onPress }) => {
+const MomentBar: React.FC<MomentBarProps> = ({
+  occasion,
+  onPress,
+  sameDay = false,
+}) => {
   const recipientName = occasion.recipient?.name ?? "Someone";
   const occasionType = formatOccasionType(
     stripRecipientName(occasion.occasion_type, recipientName)
@@ -37,13 +48,18 @@ const MomentBar: React.FC<MomentBarProps> = ({ occasion, onPress }) => {
     occasion.recipient?.birthday
   );
   const days = daysUntil(occasion.date);
-  const when = approximate
-    ? approximateTimingPhrase(approximate)
-    : days === 0
-      ? "today"
-      : days === 1
-        ? "tomorrow"
-        : `in ${days} days`;
+  // An approximate birthday never shows an exact date, so it isn't marked as
+  // falling on the card's day.
+  const markedSameDay = sameDay && !approximate;
+  const when = markedSameDay
+    ? `also ${formatOccasionDate(occasion.date, { month: "short" })}`
+    : approximate
+      ? approximateTimingPhrase(approximate)
+      : days === 0
+        ? "today"
+        : days === 1
+          ? "tomorrow"
+          : `in ${days} days`;
   const title = `${possessive(firstName(recipientName))} ${occasionType}`;
 
   return (
@@ -54,7 +70,11 @@ const MomentBar: React.FC<MomentBarProps> = ({ occasion, onPress }) => {
       accessibilityHint="Opens this moment as the main card"
       style={({ pressed }) => [
         styles.bar,
-        { backgroundColor: recipientMarkerColor(occasion.recipient_id) },
+        {
+          backgroundColor: markedSameDay
+            ? SAME_DAY_BAR
+            : recipientMarkerColor(occasion.recipient_id),
+        },
         pressed && styles.barPressed,
       ]}
     >

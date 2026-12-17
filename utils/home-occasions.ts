@@ -19,16 +19,21 @@ const NEXT_UP_COUNT = 2;
  * the recipient profile).
  */
 export function groupHomeOccasions(occasions: Occasion[]): HomeOccasionGroups {
-  // The server filters by a UTC date, which east of UTC still includes
-  // yesterday's occasions; a countdown can't be negative.
-  const dated = occasions.filter(
-    (o): o is DatedOccasion => o.date !== null && daysUntil(o.date) >= 0
-  );
+  const dated = upcomingDatedOccasions(occasions);
   return {
     hero: dated[0] ?? null,
     nextUp: dated.slice(HERO_COUNT, HERO_COUNT + NEXT_UP_COUNT),
     horizon: dated.slice(HERO_COUNT + NEXT_UP_COUNT),
   };
+}
+
+/** Upcoming occasions with a real date, in the server's date order. */
+export function upcomingDatedOccasions(occasions: Occasion[]): DatedOccasion[] {
+  // The server filters by a UTC date, which east of UTC still includes
+  // yesterday's occasions; a countdown can't be negative.
+  return occasions.filter(
+    (o): o is DatedOccasion => o.date !== null && daysUntil(o.date) >= 0
+  );
 }
 
 /** Days from today until a YYYY-MM-DD calendar date. */
