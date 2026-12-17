@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
-import { Link, usePathname, useRouter } from "expo-router";
+import { Link, usePathname, useRootNavigationState } from "expo-router";
 import { BlurView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Colors } from "../lib/colors";
@@ -14,6 +14,7 @@ import AddPersonFlow from "./AddPersonFlow";
 import AddMomentFlow from "./AddMomentFlow";
 import type { AddMomentFlowHandle } from "./AddMomentFlow";
 import AddMenu from "./nav/AddMenu";
+import { isTabPath, useTabNavigate } from "./nav/use-tab-navigate";
 import { HomeIcon, MomentsIcon, PeopleIcon, PlusIcon } from "./nav/NavIcons";
 import {
   NAV_MAX_WIDTH,
@@ -40,7 +41,8 @@ const NAV_ITEMS: NavItem[] = [
  */
 export default function BottomNav() {
   const pathname = usePathname();
-  const router = useRouter();
+  const tabBeneath = useTabBeneath();
+  const tabNavigate = useTabNavigate();
   const insets = useSafeAreaInsets();
   const { user, loading: authLoading } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -75,7 +77,7 @@ export default function BottomNav() {
   const startAddPerson = () => {
     // expo-contacts isn't available on web, so there is nothing to choose.
     if (Platform.OS === "web") {
-      if (pathname !== "/contacts/add") router.push("/contacts/add");
+      if (pathname !== "/contacts/add") tabNavigate("/contacts/add");
       return;
     }
     setChooserVisible(true);
@@ -104,7 +106,7 @@ export default function BottomNav() {
             />
             <View style={[StyleSheet.absoluteFill, styles.glass]} />
             {NAV_ITEMS.map((item) => {
-              const isActive = isRouteActive(item, pathname);
+              const isActive = isRouteActive(item, pathname, tabBeneath);
               const tint = isActive
                 ? Colors.brand.darkTeal
                 : Colors.brand.mediumTeal;
@@ -114,7 +116,14 @@ export default function BottomNav() {
                   href={item.href}
                   asChild
                   onPress={(e) => {
-                    if (interceptLeave(item.href)) e.preventDefault();
+                    if (interceptLeave(item.href)) {
+                      e.preventDefault();
+                      return;
+                    }
+                    if (!isTabPath(pathname)) {
+                      e.preventDefault();
+                      tabNavigate(item.href);
+                    }
                   }}
                 >
                   <Pressable
@@ -192,7 +201,57 @@ export default function BottomNav() {
   );
 }
 
-function isRouteActive(item: NavItem, pathname: string) {
+const TAB_ROUTE_TO_ITEM: Record<string, NavItem["key"]> = {
+  dashboard: "dashboard",
+  contacts: "people",
+  calendar: "moments",
+};
+
+/**
+ * The nav item for the tab under a screen pushed above the tabs (gift ideas or
+ * a person opened from Home). Those routes' paths name no tab, but the user
+ * never left the tab they came from, so it stays selected.
+ */
+function useTabBeneath(): NavItem["key"] | undefined {
+  const tabsRoute = findTabsRoute(useRootNavigationState());
+  if (!tabsRoute) return undefined;
+  const tabsState = tabsRoute.state;
+  // Before the tab navigator reports its own state it sits on its initial tab.
+  const tabName = tabsState
+    ? tabsState.routes[tabsState.index ?? 0]?.name
+    : "dashboard";
+  return tabName ? TAB_ROUTE_TO_ITEM[tabName] : undefined;
+}
+
+type NavState = {
+  index?: number;
+  routes: { name: string; state?: NavState }[];
+};
+
+// The tab navigator nearest below the focused screen: it sits under
+// expo-router's own root route, and a stack can hold an older one further down.
+function findTabsRoute(
+  state: NavState | undefined
+): { name: string; state?: NavState } | undefined {
+  if (!state) return undefined;
+  const top = state.index ?? state.routes.length - 1;
+  const focused = state.routes[top];
+  if (focused?.name === "(tabs)") return focused;
+  const nested = findTabsRoute(focused?.state);
+  if (nested) return nested;
+  for (let i = top - 1; i >= 0; i--) {
+    if (state.routes[i].name === "(tabs)") return state.routes[i];
+  }
+  return undefined;
+}
+
+function isRouteActive(
+  item: NavItem,
+  pathname: string,
+  tabBeneath: NavItem["key"] | undefined
+) {
+  if (!isTabPath(pathname)) return item.key === tabBeneath;
+
   if (item.key === "dashboard") {
     // Treat both / and /dashboard as home
     return pathname === "/" || pathname.startsWith("/dashboard");

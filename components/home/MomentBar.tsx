@@ -46,7 +46,7 @@ const MomentBar: React.FC<{ occasion: DatedOccasion }> = ({ occasion }) => {
     <Pressable
       onPress={() =>
         router.push(
-          `/contacts/${occasion.recipient_id}?tab=gifts&occasionId=${occasion.id}`
+          `/person/${occasion.recipient_id}?tab=gifts&occasionId=${occasion.id}`
         )
       }
       accessibilityRole="button"

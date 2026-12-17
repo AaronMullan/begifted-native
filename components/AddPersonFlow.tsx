@@ -1,5 +1,6 @@
 import { View } from "react-native";
-import { usePathname, useRouter } from "expo-router";
+import { usePathname } from "expo-router";
+import { useTabNavigate } from "./nav/use-tab-navigate";
 import AddPeopleChooserModal from "./AddPeopleChooserModal";
 import ContactPicker from "./ContactPicker";
 import ContactsAccessIntro from "./ContactsAccessIntro";
@@ -21,7 +22,7 @@ const AddPersonFlow: React.FC<AddPersonFlowProps> = ({
   chooserVisible,
   onCloseChooser,
 }) => {
-  const router = useRouter();
+  const tabNavigate = useTabNavigate();
   const pathname = usePathname();
   const {
     contactsLoading,
@@ -49,7 +50,7 @@ const AddPersonFlow: React.FC<AddPersonFlowProps> = ({
     // A push would stack a second one, and a replace would drop a batch in
     // progress or an AI reply still in flight.
     if (pathname === "/contacts/add") return;
-    router.push("/contacts/add");
+    tabNavigate("/contacts/add");
   };
 
   const handleImportPress = () => {

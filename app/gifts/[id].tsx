@@ -154,7 +154,7 @@ export default function GiftIdeasPage() {
   const name = firstName(recipient?.name);
 
   const handleAboutPress = () => {
-    if (id) router.push(`/contacts/${id}?tab=details`);
+    if (id) router.push(`/person/${id}?tab=details`);
   };
 
   // Scroll a freshly-expanded gift card so its top lands just below the header.

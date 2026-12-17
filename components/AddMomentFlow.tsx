@@ -1,5 +1,6 @@
 import { useEffect, useImperativeHandle, useRef } from "react";
-import { usePathname, useRouter } from "expo-router";
+import { usePathname } from "expo-router";
+import { useTabNavigate } from "./nav/use-tab-navigate";
 import { useRecipients } from "../hooks/use-recipients";
 import { useAllOccasions } from "../hooks/use-occasions";
 import { buildPickerPeople } from "../utils/picker-people";
@@ -29,7 +30,7 @@ const AddMomentFlow: React.FC<AddMomentFlowProps> = ({
   handleRef,
   onNoPeople,
 }) => {
-  const router = useRouter();
+  const tabNavigate = useTabNavigate();
   const { data: recipientsData } = useRecipients();
   const recipients = recipientsData ?? [];
   const { data: occasions = [] } = useAllOccasions();
@@ -65,7 +66,7 @@ const AddMomentFlow: React.FC<AddMomentFlowProps> = ({
 
   const handleSelectPerson = (person: SelectPersonRow) => {
     selectPersonRef.current?.dismiss();
-    router.push(`/contacts/${person.id}?addOccasion=true`);
+    tabNavigate(`/contacts/${person.id}?addOccasion=true`);
   };
 
   const handleAddNewPerson = () => {
@@ -75,7 +76,7 @@ const AddMomentFlow: React.FC<AddMomentFlowProps> = ({
 
   // The note seeds the add-recipient conversation as its first message.
   const handleSendNewPersonNote = (note: string) => {
-    router.push({ pathname: "/contacts/add", params: { initialNote: note } });
+    tabNavigate({ pathname: "/contacts/add", params: { initialNote: note } });
   };
 
   return (

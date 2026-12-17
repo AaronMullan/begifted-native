@@ -84,7 +84,7 @@ const UpNextCard: React.FC<UpNextCardProps> = ({
 
   const handlePress = () => {
     router.push(
-      `/contacts/${occasion.recipient_id}?tab=gifts&occasionId=${occasion.id}`
+      `/person/${occasion.recipient_id}?tab=gifts&occasionId=${occasion.id}`
     );
   };
 
