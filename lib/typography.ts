@@ -120,6 +120,12 @@ export const Typography = {
     fontSize: 20,
     lineHeight: 24,
   } satisfies TextStyle,
+  // Card headline in sans (Figma "empty state", 7042:6442: DM Sans 600 18,
+  // normal leading).
+  cardHeadline: {
+    fontFamily: FontFamily.sans.semibold,
+    fontSize: 18,
+  } satisfies TextStyle,
   largeCta: {
     fontFamily: FontFamily.sans.semibold,
     // The published Figma token is 14/18, not the 16/20 in DEV-243's table —
