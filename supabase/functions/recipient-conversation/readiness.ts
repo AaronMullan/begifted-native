@@ -55,6 +55,18 @@ const OWN_BIRTHDAY_RE =
 const BIRTHDAY_RANGE_RE = /^(?:--)?(\d{2})-(\d{2})\/(?:--)?(\d{2})-(\d{2})$/;
 // Wider than a month is not timing a gift can be planned around.
 const MAX_RANGE_DAYS = 31;
+// Calendar holidays whose date the save step resolves without the user. The
+// extractor is told to leave these out of its pending list and now and then
+// lists one anyway, which would hold timing open on a date the user should
+// never be asked for. Matches an entry that ends on the holiday itself:
+// "Christmas party" is a personal event with its own date.
+const CALENDAR_HOLIDAY_RE =
+  /(?:^|\s)(?:christmas(?: day| eve)?|valentine['’]?s(?: day)?|mother['’]?s day|father['’]?s day|thanksgiving(?: day)?|halloween|easter(?: sunday)?|new year['’]?s(?: day| eve)?|hanukkah|chanukah)\s*(?:\([^)]*\))?\s*$/i;
+
+export function isCalendarHoliday(occasion: unknown): boolean {
+  return CALENDAR_HOLIDAY_RE.test(String(occasion ?? "").trim());
+}
+
 // The exact ask, then the prompt's one approximate ask ("About when…?"). A user
 // who has answered both without a date does not know it; a third ask can only
 // loop.
@@ -180,9 +192,11 @@ export function deriveAddRecipientReadiness(
   const birthdayDeclined = !birthdayDate && birthdayAsks >= BIRTHDAY_ASK_CAP;
   const birthdayNeedsDate =
     mentionsBirthday(occasionsMentioned) && !birthdayDate && !birthdayDeclined;
-  const extractorPending = Array.isArray(contextInfo.occasions_needing_dates)
-    ? contextInfo.occasions_needing_dates
-    : [];
+  const extractorPending = (
+    Array.isArray(contextInfo.occasions_needing_dates)
+      ? contextInfo.occasions_needing_dates
+      : []
+  ).filter((o) => !isCalendarHoliday(o));
   // The reverse backstop: once birthday timing is captured — an exact day or
   // an approximate range ("03-08/03-14") — the extractor's own flags must not
   // keep asking for it. It tends to still list a birthday with approximate
@@ -199,7 +213,9 @@ export function deriveAddRecipientReadiness(
     birthdaySettled &&
     OWN_BIRTHDAY_RE.test(String(contextInfo.occasion_needing_date ?? ""));
   const needsOccasionDate =
-    !!contextInfo.needs_occasion_date && !singlePendingIsSettledBirthday;
+    !!contextInfo.needs_occasion_date &&
+    !singlePendingIsSettledBirthday &&
+    !isCalendarHoliday(contextInfo.occasion_needing_date);
   const hasTiming = !needsOccasionDate && pendingDates.length === 0;
 
   const hasPrice = !!contextInfo.has_price_guidance;

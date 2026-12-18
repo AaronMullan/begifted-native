@@ -254,3 +254,23 @@ Deno.test("the turn cap moves past texture when it is asked early", () => {
   assertEquals(capped.state, "captured_needs_occasion");
   assert(!capped.missingRequirements.includes("specificity_anchor"));
 });
+
+Deno.test(
+  "timing guidance names the dates still needed and rules out holidays",
+  () => {
+    const guidance = buildStateGuidance(
+      "captured_needs_timing",
+      "Arthur",
+      false,
+      undefined,
+      ["wedding anniversary"]
+    );
+    assert(
+      guidance.includes(
+        "The only dates still needed from the user: wedding anniversary."
+      )
+    );
+    assert(guidance.includes("never need a date from the user"));
+    assert(guidance.endsWith("until all required dates are captured."));
+  }
+);

@@ -29,7 +29,11 @@ import {
   SAFETY_PREAMBLE,
   isPreambleDecline,
 } from "./prompts.ts";
-import { countBirthdayAsks, deriveAddRecipientReadiness } from "./readiness.ts";
+import {
+  countBirthdayAsks,
+  deriveAddRecipientReadiness,
+  isCalendarHoliday,
+} from "./readiness.ts";
 import {
   DEFAULT_INTAKE_RULES,
   parseIntakeRules,
@@ -367,6 +371,11 @@ export async function handleConversation(
       contextInfo.needs_occasion_date = false;
       contextInfo.occasion_needing_date = null;
     }
+    // Same for a calendar holiday the extractor flagged as needing a date.
+    if (isCalendarHoliday(contextInfo.occasion_needing_date)) {
+      contextInfo.needs_occasion_date = false;
+      contextInfo.occasion_needing_date = null;
+    }
     textureNeedsFollowup = derived.textureNeedsFollowup;
 
     // All anchors satisfied. The reply LLM always writes the closing, drawing
@@ -393,7 +402,8 @@ export async function handleConversation(
     readinessState,
     recipientName,
     textureNeedsFollowup,
-    intakeRules
+    intakeRules,
+    (contextInfo.occasions_needing_dates ?? []).map(String)
   );
   const priorityGuidance = buildPriorityGuidance(contextInfo);
 
