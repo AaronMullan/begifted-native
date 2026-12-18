@@ -85,12 +85,19 @@ const GiftIdeasList: React.FC<GiftIdeasListProps> = ({
   const rest = ideas.filter((s) => s.id !== open?.id);
 
   // Each empty slot belongs to one of the latest removals in this list.
-  const removed: RemovedGiftSuggestion[] = data.removed
+  const removedHere = data.removed
     .filter((s) => !occasionId || s.occasion_id === occasionId)
-    .sort((a, b) => b.removed_at.localeCompare(a.removed_at))
+    .sort((a, b) => b.removed_at.localeCompare(a.removed_at));
+  const waiting: RemovedGiftSuggestion[] = removedHere
     .slice(0, pendingSlots)
     .reverse();
-  const unpairedSlots = pendingSlots - removed.length;
+  const unpairedSlots = pendingSlots - waiting.length;
+  // A replacement can land within seconds. The removed idea stays until its
+  // question is answered or skipped, so a note being typed is not lost.
+  const answering = removedHere.find(
+    (s) => s.id === followUpId && !waiting.some((w) => w.id === s.id)
+  );
+  const removed = answering ? [answering, ...waiting] : waiting;
 
   const feedbackOccasion = (s: GiftSuggestion) =>
     occasionId ?? s.occasion_id ?? null;
@@ -195,7 +202,7 @@ const GiftIdeasList: React.FC<GiftIdeasListProps> = ({
             <RemovedIdeaRow
               suggestion={s}
               onUndo={() => handleUndoRemoval(s)}
-              undoDisabled={undo.isPending}
+              undoDisabled={undo.isPending || s === answering}
             />
             {followUp && (
               <IdeaFollowUp
@@ -204,7 +211,7 @@ const GiftIdeasList: React.FC<GiftIdeasListProps> = ({
                 onSkip={() => setFollowUpId(null)}
               />
             )}
-            {finding(`finding-${s.id}`)}
+            {s !== answering && finding(`finding-${s.id}`)}
           </View>
         );
       })}
