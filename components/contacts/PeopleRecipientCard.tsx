@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { Text, Menu, Dialog, Portal, Button } from "react-native-paper";
+import { Text, Menu } from "react-native-paper";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { Colors } from "../../lib/colors";
@@ -11,7 +11,10 @@ import type { Recipient } from "../../types/recipient";
 import type { UpcomingOccasion } from "../../utils/upcoming-occasion";
 import { formatOccasionType } from "../../utils/home-occasions";
 import { formatOccasionDate } from "../../utils/occasion-dates";
+import { firstName } from "../../lib/format-name";
 import Avatar from "../Avatar";
+import { showSnackbar } from "../GlobalSnackbar";
+import RemovePersonModal from "./RemovePersonModal";
 
 type PeopleRecipientCardProps = {
   recipient: Recipient;
@@ -53,7 +56,10 @@ const PeopleRecipientCard: React.FC<PeopleRecipientCardProps> = ({
     deleteRecipient.mutate(
       { userId: user.id, recipientId: recipient.id, name: recipient.name },
       {
-        onSuccess: () => setConfirmVisible(false),
+        onSuccess: () => {
+          setConfirmVisible(false);
+          showSnackbar(`${firstName(recipient.name)} removed`);
+        },
         onError: () => setConfirmVisible(false),
       }
     );
@@ -100,6 +106,8 @@ const PeopleRecipientCard: React.FC<PeopleRecipientCardProps> = ({
       <Menu
         visible={menuVisible}
         onDismiss={closeMenu}
+        anchorPosition="bottom"
+        style={styles.menu}
         anchor={
           <Pressable
             onPress={openMenu}
@@ -122,40 +130,24 @@ const PeopleRecipientCard: React.FC<PeopleRecipientCardProps> = ({
       >
         <Menu.Item
           onPress={handleEdit}
-          title="Modify Details"
+          title="Edit details"
+          style={styles.menuItem}
           titleStyle={styles.menuItemTitle}
         />
         <Menu.Item
           onPress={handleDeletePress}
-          title="Remove Person"
+          title="Remove person"
+          style={styles.menuItem}
           titleStyle={styles.menuItemDanger}
         />
       </Menu>
-      <Portal>
-        <Dialog
-          visible={confirmVisible}
-          onDismiss={() => setConfirmVisible(false)}
-          style={styles.dialog}
-        >
-          <Dialog.Title>Remove {recipient.name}?</Dialog.Title>
-          <Dialog.Content>
-            <Text>
-              This will permanently remove {recipient.name} and their gift
-              ideas. This cannot be undone.
-            </Text>
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button onPress={() => setConfirmVisible(false)}>Cancel</Button>
-            <Button
-              onPress={handleConfirmDelete}
-              loading={deleteRecipient.isPending}
-              disabled={deleteRecipient.isPending}
-            >
-              Remove
-            </Button>
-          </Dialog.Actions>
-        </Dialog>
-      </Portal>
+      <RemovePersonModal
+        visible={confirmVisible}
+        name={recipient.name}
+        removing={deleteRecipient.isPending}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setConfirmVisible(false)}
+      />
     </View>
   );
 };
@@ -210,19 +202,32 @@ const styles = StyleSheet.create({
   overflowPressed: {
     opacity: 0.5,
   },
+  // Figma "Overflow Menu" (in 7042:6447): 180pt white card, radius 12, two
+  // 34pt option rows inside 6pt of padding, body13 labels inset 14pt.
+  // Paper hangs the menu from the dots (14pt above the row's bottom edge, 12pt
+  // inside its right edge); the frame hangs it 4pt under the row, flush right.
+  menu: {
+    marginTop: 18,
+    marginLeft: 12,
+  },
   menuContent: {
     backgroundColor: Colors.white,
     borderRadius: Radii.md,
+    paddingVertical: 6,
+  },
+  menuItem: {
+    height: 34,
+    minWidth: 180,
+    maxWidth: 180,
+    // Paper insets the label 4pt more, for the frame's 14.
+    paddingHorizontal: 10,
   },
   menuItemTitle: {
-    ...Typography.largeCta,
+    ...Typography.body13,
     color: Colors.brand.darkTeal,
   },
   menuItemDanger: {
-    ...Typography.largeCta,
+    ...Typography.body13,
     color: Colors.brand.destructiveRed,
-  },
-  dialog: {
-    borderRadius: 18,
   },
 });

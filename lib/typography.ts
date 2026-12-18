@@ -86,6 +86,13 @@ export const Typography = {
     fontSize: 13,
     lineHeight: 16,
   } satisfies TextStyle,
+  // Toast message (Figma "toast · removed", 7042:6796): DM Sans 500 15 in a
+  // 20pt text box.
+  toast: {
+    fontFamily: FontFamily.sans.medium,
+    fontSize: 15,
+    lineHeight: 20,
+  } satisfies TextStyle,
   // Body copy ("copyblock" in the FINAL file): DM Sans 400 14/18. Intro
   // paragraphs and expanded FAQ answers.
   copyblock: {
