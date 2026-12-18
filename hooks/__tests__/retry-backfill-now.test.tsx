@@ -18,6 +18,7 @@ const render = async (occasionId: string) => {
   const queryClient = new QueryClient();
   queryClient.setQueryData(queryKeys.giftSuggestions("r1"), {
     suggestions: [],
+    removed: [],
     scopes: { [`r1:${occasionId}`]: { peak: 3, stalled: true } },
   });
   const hook = await renderHook(() => useRetryBackfillNow("r1", occasionId), {

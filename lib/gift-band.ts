@@ -27,7 +27,14 @@ export type Band = {
   /** When a removal last emptied an active slot, or null if none ever did.
    * That removal started the backfill the gap is waiting on. */
   lastEmptiedAt: string | null;
+  /** Rows that took a slot a removal had emptied, mapped to the removed row
+   * whose slot they took. Only rows that arrived within REPLACEMENT_WINDOW_MS
+   * of that removal: a later arrival is the next set, not an answer to it. */
+  replaced: Map<string, string>;
 };
+
+/** A backfill and its retries land well inside a day of the removal. */
+const REPLACEMENT_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Replays the generate/remove timeline to decide which rows currently hold an
@@ -78,14 +85,25 @@ export function replayActiveBand(rows: BandRow[]): Band {
   let band: string[] = [];
   let peak = 0;
   let lastEmptiedAt: string | null = null;
+  // Emptied slots not yet refilled, oldest first.
+  let gaps: { id: string; at: string }[] = [];
+  const replaced = new Map<string, string>();
   for (const event of events) {
     if (event.add) {
+      const gap = gaps.shift();
+      if (
+        gap &&
+        Date.parse(event.at) - Date.parse(gap.at) <= REPLACEMENT_WINDOW_MS
+      ) {
+        replaced.set(event.id, gap.id);
+      }
       band = [event.id, ...band].slice(0, ACTIVE_COUNT);
       peak = Math.max(peak, band.length);
     } else if (band.includes(event.id)) {
       band = band.filter((id) => id !== event.id);
       lastEmptiedAt = event.at;
+      gaps = [...gaps, { id: event.id, at: event.at }];
     }
   }
-  return { active: new Set(band), peak, lastEmptiedAt };
+  return { active: new Set(band), peak, lastEmptiedAt, replaced };
 }

@@ -26,6 +26,7 @@ jest.mock("../supabase", () => ({
             }))
           : ["a", "b", "c"].map((id) => ({
               gift_suggestion_id: id,
+              action: "not_for_them",
               created_at: "2026-10-16T11:59:00.000Z",
             }))
       ),
