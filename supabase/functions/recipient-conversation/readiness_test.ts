@@ -693,13 +693,17 @@ Deno.test(
       "mothers day",
       "Valentine's Day",
       "Thanksgiving",
-      "New Year's Eve",
+      "New Year's Day",
       "Hanukkah",
+      "Eid al-Fitr",
     ]) {
       assert(isCalendarHoliday(name), name);
     }
     for (const name of [
       "Christmas party",
+      "Christmas Eve",
+      "New Year's Eve",
+      "Mother's Day (UK)",
       "birthday",
       "wedding anniversary",
       "graduation",
@@ -709,5 +713,22 @@ Deno.test(
     ]) {
       assert(!isCalendarHoliday(name), String(name));
     }
+  }
+);
+
+Deno.test(
+  "an occasion flagged only by the single flag is on the pending list",
+  () => {
+    const derived = deriveAddRecipientReadiness(
+      base({
+        birthday: "03-04",
+        occasions_mentioned: ["birthday", "anniversary", "christmas"],
+        needs_occasion_date: true,
+        occasion_needing_date: "anniversary",
+        occasions_needing_dates: [],
+      })
+    );
+    assertEquals(derived.pendingDates, ["anniversary"]);
+    assertEquals(derived.state, "captured_needs_timing");
   }
 );

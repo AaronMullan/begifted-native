@@ -55,16 +55,56 @@ const OWN_BIRTHDAY_RE =
 const BIRTHDAY_RANGE_RE = /^(?:--)?(\d{2})-(\d{2})\/(?:--)?(\d{2})-(\d{2})$/;
 // Wider than a month is not timing a gift can be planned around.
 const MAX_RANGE_DAYS = 31;
-// Calendar holidays whose date the save step resolves without the user. The
-// extractor is told to leave these out of its pending list and now and then
-// lists one anyway, which would hold timing open on a date the user should
-// never be asked for. Matches an entry that ends on the holiday itself:
-// "Christmas party" is a personal event with its own date.
-const CALENDAR_HOLIDAY_RE =
-  /(?:^|\s)(?:christmas(?: day| eve)?|valentine['’]?s(?: day)?|mother['’]?s day|father['’]?s day|thanksgiving(?: day)?|halloween|easter(?: sunday)?|new year['’]?s(?: day| eve)?|hanukkah|chanukah)\s*(?:\([^)]*\))?\s*$/i;
+// Calendar holidays the app dates without the user. The extractor is told to
+// leave these out of its pending list and now and then lists one anyway, which
+// would hold timing open on a date the user should never be asked for. Only
+// names the app's own date lookup resolves belong here: anything else skipped
+// would be saved with no date at all.
+const CALENDAR_HOLIDAYS = [
+  "christmas",
+  "christmas day",
+  "valentines day",
+  "new years",
+  "new years day",
+  "easter",
+  "mothers day",
+  "fathers day",
+  "independence day",
+  "juneteenth",
+  "halloween",
+  "veterans day",
+  "thanksgiving",
+  "hanukkah",
+  "chanukah",
+  "kwanzaa",
+  "diwali",
+  "passover",
+  "lunar new year",
+  "chinese new year",
+  "eid",
+  "eid al fitr",
+  "eid al adha",
+  "st patricks day",
+  "cinco de mayo",
+];
 
+/**
+ * True when the entry is the holiday itself, with or without an owner in front
+ * ("Arthur's Father's Day"). An event named after a holiday ("Christmas
+ * party") or a variant the lookup cannot date ("Christmas Eve", "Mother's Day
+ * (UK)") is not one.
+ */
 export function isCalendarHoliday(occasion: unknown): boolean {
-  return CALENDAR_HOLIDAY_RE.test(String(occasion ?? "").trim());
+  if (typeof occasion !== "string") return false;
+  const normalized = occasion
+    .toLowerCase()
+    .replace(/['’.]/g, "")
+    .replace(/-/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return CALENDAR_HOLIDAYS.some(
+    (holiday) => normalized === holiday || normalized.endsWith(` ${holiday}`)
+  );
 }
 
 // The exact ask, then the prompt's one approximate ask ("About when…?"). A user
@@ -206,16 +246,29 @@ export function deriveAddRecipientReadiness(
   const pendingDates = birthdaySettled
     ? extractorPending.filter((o) => !OWN_BIRTHDAY_RE.test(String(o)))
     : [...extractorPending];
-  if (birthdayNeedsDate && !mentionsBirthday(pendingDates)) {
-    pendingDates.push("birthday");
-  }
+  const singlePending = contextInfo.occasion_needing_date;
   const singlePendingIsSettledBirthday =
-    birthdaySettled &&
-    OWN_BIRTHDAY_RE.test(String(contextInfo.occasion_needing_date ?? ""));
+    birthdaySettled && OWN_BIRTHDAY_RE.test(String(singlePending ?? ""));
   const needsOccasionDate =
     !!contextInfo.needs_occasion_date &&
     !singlePendingIsSettledBirthday &&
-    !isCalendarHoliday(contextInfo.occasion_needing_date);
+    !isCalendarHoliday(singlePending);
+  // The extractor sometimes raises only its single flag and leaves the list
+  // empty. The list is what the reply model is told to ask from, so the flagged
+  // occasion has to be on it.
+  if (
+    needsOccasionDate &&
+    typeof singlePending === "string" &&
+    singlePending.trim() &&
+    !pendingDates.some(
+      (o) => String(o).toLowerCase() === singlePending.trim().toLowerCase()
+    )
+  ) {
+    pendingDates.push(singlePending.trim());
+  }
+  if (birthdayNeedsDate && !mentionsBirthday(pendingDates)) {
+    pendingDates.push("birthday");
+  }
   const hasTiming = !needsOccasionDate && pendingDates.length === 0;
 
   const hasPrice = !!contextInfo.has_price_guidance;
