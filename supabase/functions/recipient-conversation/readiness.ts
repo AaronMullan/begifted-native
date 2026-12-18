@@ -26,6 +26,11 @@ export interface DerivedReadiness {
   hasAge: boolean;
   hasSpecificity: boolean;
   /**
+   * True when the birthday was asked for BIRTHDAY_ASK_CAP times without a date
+   * coming back, so it no longer holds up timing.
+   */
+  birthdayDeclined: boolean;
+  /**
    * Effective list of occasions still needing a user-provided date, including
    * the deterministic birthday backstop. Feeds priorityGuidance so the model
    * is told exactly which date to ask for.
@@ -50,6 +55,30 @@ const OWN_BIRTHDAY_RE =
 const BIRTHDAY_RANGE_RE = /^(?:--)?(\d{2})-(\d{2})\/(?:--)?(\d{2})-(\d{2})$/;
 // Wider than a month is not timing a gift can be planned around.
 const MAX_RANGE_DAYS = 31;
+// The exact ask, then the prompt's one approximate ask ("About when…?"). A user
+// who has answered both without a date does not know it; a third ask can only
+// loop.
+export const BIRTHDAY_ASK_CAP = 2;
+
+/**
+ * How many assistant messages so far asked for the birthday. Only a sentence
+ * that is itself a question counts, so an opener that lists the birthday among
+ * things to tell ("Tell me … when their birthday is …") and a statement that
+ * the birthday was dropped are not asks.
+ */
+export function countBirthdayAsks(
+  messages: { role: string; content: string }[]
+): number {
+  return messages.filter(
+    (m) =>
+      m.role === "assistant" &&
+      String(m.content ?? "")
+        .split(/(?<=[.?!])\s+/)
+        .some(
+          (sentence) => /\?\s*$/.test(sentence) && BIRTHDAY_RE.test(sentence)
+        )
+  ).length;
+}
 
 /**
  * True for an approximate birthday the extractor returned as a month-day
@@ -89,7 +118,8 @@ const ANCHOR_NAMES: Record<IntakeFieldKey, string> = {
 export function deriveAddRecipientReadiness(
   contextInfo: ContextInfo,
   assistantTurns = 0,
-  rules: IntakeRules = DEFAULT_INTAKE_RULES
+  rules: IntakeRules = DEFAULT_INTAKE_RULES,
+  birthdayAsks = 0
 ): DerivedReadiness {
   const hasName = !!(contextInfo.name || contextInfo.existing_name);
   const hasRelationship = !!(
@@ -127,8 +157,15 @@ export function deriveAddRecipientReadiness(
   // birthday date is captured, timing is still missing — independent of
   // whatever the extractor happened to put in occasions_needing_dates (which
   // it routinely drops, skipping the birthday question entirely).
+  //
+  // Unless the user has already been asked BIRTHDAY_ASK_CAP times and still has
+  // no date to give. The birthday is then released: with it pending, timing can
+  // never complete, the state never reaches "ready", and the person cannot be
+  // saved for the occasions that need no date from the user. Age is still
+  // required, so the recipient is not left without a life stage.
+  const birthdayDeclined = !birthdayDate && birthdayAsks >= BIRTHDAY_ASK_CAP;
   const birthdayNeedsDate =
-    mentionsBirthday(occasionsMentioned) && !birthdayDate;
+    mentionsBirthday(occasionsMentioned) && !birthdayDate && !birthdayDeclined;
   const extractorPending = Array.isArray(contextInfo.occasions_needing_dates)
     ? contextInfo.occasions_needing_dates
     : [];
@@ -137,17 +174,18 @@ export function deriveAddRecipientReadiness(
   // keep asking for it. It tends to still list a birthday with approximate
   // timing as needing a date, which would pin the state at
   // captured_needs_timing for the rest of the conversation.
-  const pendingDates = birthdayDate
+  const birthdaySettled = birthdayDate || birthdayDeclined;
+  const pendingDates = birthdaySettled
     ? extractorPending.filter((o) => !OWN_BIRTHDAY_RE.test(String(o)))
     : [...extractorPending];
   if (birthdayNeedsDate && !mentionsBirthday(pendingDates)) {
     pendingDates.push("birthday");
   }
-  const singlePendingIsCapturedBirthday =
-    birthdayDate &&
+  const singlePendingIsSettledBirthday =
+    birthdaySettled &&
     OWN_BIRTHDAY_RE.test(String(contextInfo.occasion_needing_date ?? ""));
   const needsOccasionDate =
-    !!contextInfo.needs_occasion_date && !singlePendingIsCapturedBirthday;
+    !!contextInfo.needs_occasion_date && !singlePendingIsSettledBirthday;
   const hasTiming = !needsOccasionDate && pendingDates.length === 0;
 
   const hasPrice = !!contextInfo.has_price_guidance;
@@ -270,6 +308,7 @@ export function deriveAddRecipientReadiness(
     hasPrice,
     hasAge,
     hasSpecificity,
+    birthdayDeclined,
     pendingDates,
     textureNeedsFollowup,
     missingRequirements,
