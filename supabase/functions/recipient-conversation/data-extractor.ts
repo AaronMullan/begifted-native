@@ -29,7 +29,7 @@ import {
   SAFETY_PREAMBLE,
   isPreambleDecline,
 } from "./prompts.ts";
-import { deriveAddRecipientReadiness } from "./readiness.ts";
+import { countBirthdayAsks, deriveAddRecipientReadiness } from "./readiness.ts";
 import {
   DEFAULT_INTAKE_RULES,
   parseIntakeRules,
@@ -342,7 +342,8 @@ export async function handleConversation(
     const derived = deriveAddRecipientReadiness(
       contextInfo,
       assistantTurns,
-      intakeRules
+      intakeRules,
+      countBirthdayAsks(messages)
     );
     contextInfo.readiness.has_recipient_anchor = derived.hasRecipientAnchor;
     contextInfo.readiness.has_occasion_anchor = derived.hasOccasion;
@@ -359,6 +360,13 @@ export async function handleConversation(
     // Write the effective pending dates (incl. the birthday backstop) back so
     // priorityGuidance and the {{contextInfo}} the model sees stay consistent.
     contextInfo.occasions_needing_dates = derived.pendingDates;
+    // The extractor keeps flagging a released birthday; left in the context the
+    // model reads, that flag contradicts "all required dates captured" and it
+    // asks again.
+    if (derived.birthdayDeclined && derived.hasTiming) {
+      contextInfo.needs_occasion_date = false;
+      contextInfo.occasion_needing_date = null;
+    }
     textureNeedsFollowup = derived.textureNeedsFollowup;
 
     // All anchors satisfied. The reply LLM always writes the closing, drawing

@@ -1,5 +1,9 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { deriveAddRecipientReadiness } from "./readiness.ts";
+import {
+  BIRTHDAY_ASK_CAP,
+  countBirthdayAsks,
+  deriveAddRecipientReadiness,
+} from "./readiness.ts";
 import type { ContextInfo } from "../types.ts";
 
 // The Daniel test (DEV-398): brother, "Birthday and Christmas", $100, age 44,
@@ -547,3 +551,99 @@ Deno.test("full birthday with year satisfies timing and age", () => {
   assert(derived.hasAge);
   assertEquals(derived.state, "captured_needs_specificity");
 });
+
+Deno.test(
+  "a birthday asked for twice without a date stops blocking timing",
+  () => {
+    const stillAsking = deriveAddRecipientReadiness(
+      base({ needs_occasion_date: true, occasion_needing_date: "birthday" }),
+      2,
+      undefined,
+      BIRTHDAY_ASK_CAP - 1
+    );
+    assertEquals(stillAsking.state, "captured_needs_timing");
+    assert(!stillAsking.birthdayDeclined);
+
+    // The extractor still flags the birthday every way it can.
+    const released = deriveAddRecipientReadiness(
+      base({
+        needs_occasion_date: true,
+        occasion_needing_date: "birthday",
+        occasions_needing_dates: ["Daniel's birthday"],
+      }),
+      3,
+      undefined,
+      BIRTHDAY_ASK_CAP
+    );
+    assert(released.birthdayDeclined);
+    assert(released.hasTiming);
+    assertEquals(released.pendingDates, []);
+    assertEquals(released.state, "captured_needs_price");
+  }
+);
+
+Deno.test(
+  "releasing the birthday leaves other undated occasions pending",
+  () => {
+    const derived = deriveAddRecipientReadiness(
+      base({
+        occasions_mentioned: ["birthday", "graduation"],
+        occasions_needing_dates: ["birthday", "graduation"],
+      }),
+      3,
+      undefined,
+      BIRTHDAY_ASK_CAP
+    );
+    assertEquals(derived.pendingDates, ["graduation"]);
+    assertEquals(derived.state, "captured_needs_timing");
+  }
+);
+
+Deno.test("a released birthday does not stand in for age", () => {
+  const derived = deriveAddRecipientReadiness(
+    base({
+      has_price_guidance: true,
+      has_distinguishing_texture: true,
+    }),
+    4,
+    undefined,
+    BIRTHDAY_ASK_CAP
+  );
+  assertEquals(derived.state, "captured_needs_age");
+});
+
+Deno.test(
+  "countBirthdayAsks counts only questions asking for the birthday's date",
+  () => {
+    const assistant = (content: string) => ({ role: "assistant", content });
+    const user = (content: string) => ({ role: "user", content });
+    assertEquals(
+      countBirthdayAsks([
+        // Before the user's first turn: never an ask, even phrased as a question.
+        assistant(
+          "Who's the first person you'd like to plan for, when's their birthday, and what are they into?"
+        ),
+        user("My dad Daniel. When is his birthday? No idea."),
+        assistant(
+          "Besides Daniel’s birthday, is there anything else you'd like to plan for?"
+        ),
+        assistant(
+          "Is this for Daniel's birthday, Christmas, or something else?"
+        ),
+        assistant("How old will Daniel be on his birthday?"),
+        assistant("When is Daniel’s birthday?"),
+        assistant(
+          "Got it. “About when should BeGifted be thinking for Daniel’s birthday?”"
+        ),
+        assistant(
+          "Daniel’s birthday is off the list. When should BeGifted think about Christmas for Daniel?"
+        ),
+      ]),
+      2
+    );
+    assertEquals(
+      countBirthdayAsks([assistant("When is Daniel's birthday?")]),
+      0
+    );
+  }
+);
