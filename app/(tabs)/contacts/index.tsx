@@ -10,6 +10,7 @@ import ContactFileImport from "../../../components/ContactFileImport";
 import ContactPicker from "../../../components/ContactPicker";
 import ContactsAccessIntro from "../../../components/ContactsAccessIntro";
 import ContactsImportFailedModal from "../../../components/ContactsImportFailedModal";
+import ImportFromContactsButton from "../../../components/contacts/ImportFromContactsButton";
 import PeopleRecipientCard from "../../../components/contacts/PeopleRecipientCard";
 import UnfinishedPeopleSection from "../../../components/contacts/UnfinishedPeopleSection";
 import { useContactImportFlow } from "../../../hooks/use-contact-import-flow";
@@ -61,6 +62,7 @@ export default function Contacts() {
     deviceContacts,
     limitedAccess,
     chooseMoreContacts,
+    openAccessIntro,
     closeAccessIntro,
     closePicker,
     closeImportFailed,
@@ -69,6 +71,11 @@ export default function Contacts() {
     importFromFile,
     addSelectedContacts,
   } = useContactImportFlow();
+
+  // expo-contacts isn't available on web; the file import above the list is
+  // the way in there.
+  const canImportFromContacts = Platform.OS !== "web";
+  const hasPeople = recipients.length > 0 || unfinishedPeople.length > 0;
 
   const handleAddManually = () => {
     closeImportFailed();
@@ -109,6 +116,13 @@ export default function Contacts() {
             <ContactFileImport onImport={importFromFile} />
           )}
 
+          {canImportFromContacts && hasPeople && (
+            <ImportFromContactsButton
+              onPress={openAccessIntro}
+              disabled={contactsLoading}
+            />
+          )}
+
           {unfinishedPeople.length > 0 && (
             <UnfinishedPeopleSection people={unfinishedPeople} />
           )}
@@ -129,16 +143,26 @@ export default function Contacts() {
           ) : recipients.length === 0 ? (
             unfinishedPeople.length > 0 ? null : (
               <View style={styles.emptyState}>
-                <Text style={styles.emptyText}>
-                  {StateCopy.empty("people")}
-                </Text>
+                <Text style={styles.emptyText}>No one here yet</Text>
                 <Text style={styles.emptySubtext}>
-                  Add the first one to get started.
+                  Tap + to add someone you love giving to, or bring people in
+                  from your contacts.
                 </Text>
+                {canImportFromContacts && (
+                  <ImportFromContactsButton
+                    onPress={openAccessIntro}
+                    disabled={contactsLoading}
+                  />
+                )}
               </View>
             )
           ) : (
-            <View style={styles.list}>
+            <View
+              style={[
+                styles.list,
+                canImportFromContacts && styles.listUnderImport,
+              ]}
+            >
               {occasionsFailed && !momentsKnown && (
                 <StateMessage
                   message={StateCopy.loadFailed("their upcoming moments")}
@@ -217,24 +241,32 @@ const styles = StyleSheet.create({
     ...Typography.subhead,
     color: Colors.brand.darkTeal,
   },
+  // Figma "empty state" (7042:6442). The card sits 14pt lower than the import
+  // button does on a list with people in it (y 296 against 282).
   emptyState: {
-    padding: 24,
-    alignItems: "center",
-    gap: 4,
+    marginTop: 14,
+    padding: 20,
+    gap: 8,
+    borderRadius: 16,
+    backgroundColor: Colors.white,
   },
   emptyText: {
-    ...Typography.h3,
+    ...Typography.cardHeadline,
     color: Colors.brand.darkTeal,
   },
   emptySubtext: {
-    ...Typography.subhead,
-    color: Colors.black,
-    opacity: 0.7,
+    ...Typography.copyblock,
+    color: Colors.brand.darkTeal,
   },
   // Figma 4641:4554: 44pt from the CTA to the first row (content gap 20 +
   // 24), 22pt between rows.
   list: {
     marginTop: 24,
     gap: 22,
+  },
+  // Figma 7042:6220: 29pt from the import button to the first row (content
+  // gap 20 + 9).
+  listUnderImport: {
+    marginTop: 9,
   },
 });

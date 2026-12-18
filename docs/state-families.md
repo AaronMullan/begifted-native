@@ -27,7 +27,7 @@ ends, then `loadFailed` with Try again), the FAQ, and each Settings screen
 Delete, Continue) stay as Paper `loading` props — no copy.
 
 **Empty** — `StateCopy.empty(things)`.
-Home upcoming moments, People list, a Moments day, the Notifications inbox, a
+Home upcoming moments, a Moments day, the Notifications inbox, a
 recipient's moments, Gift Ideas with nothing pending, and the FAQ.
 
 **Deferred / not due yet** — `StateCopy.giftIdeasNotDue(name, occasion)`. Gift
@@ -97,9 +97,10 @@ fallback error.
 These keep their own wording by product decision, or aren't states:
 
 - **Designed invitations that sit in the empty slot.** Home's "Welcome to
-  BeGifted", "We're still getting to know you…" (Settings → Gifting and the
-  About tab), and the secondary lines under empties ("Add one to remember what
-  mattered on this day.") are kept; the spine replaced only the headline.
+  BeGifted", the People list's "No one here yet" card, "We're still getting to
+  know you…" (Settings → Gifting and the About tab), and the secondary lines
+  under empties ("Add one to remember what mattered on this day.") are kept;
+  the spine replaced only the headline.
 - **One-line status slots too small for a spine.** The People card's "No
   upcoming moments yet" and the pending gift card: "Finding a new idea" while
   a backfill can still land, "We couldn't find a new idea" once the gap is
