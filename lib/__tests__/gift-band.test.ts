@@ -160,4 +160,34 @@ describe("replayActiveBand", () => {
     expect(band([...tied].reverse())).toEqual(first);
     expect(band([tied[2], tied[0], tied[4], tied[1], tied[3]])).toEqual(first);
   });
+
+  it("records which removed row a replacement took the slot of", () => {
+    const rows = [
+      row("a2", "01"),
+      row("a1", "02", "10"),
+      row("a0", "03"),
+      row("new", "12"),
+    ];
+    expect([...replayActiveBand(rows).replaced]).toEqual([["new", "a1"]]);
+  });
+
+  it("does not call a row a replacement when no slot was empty", () => {
+    const rows = [
+      row("a2", "01"),
+      row("a1", "02"),
+      row("a0", "03"),
+      row("n", "12"),
+    ];
+    expect(replayActiveBand(rows).replaced.size).toBe(0);
+  });
+
+  it("does not call the next set a replacement for a removal days old", () => {
+    const rows: BandRow[] = [
+      row("a2", "01"),
+      row("a1", "02", "10"),
+      row("a0", "03"),
+      { id: "next", generated_at: "2026-09-05T00:00:00Z", removedAt: null },
+    ];
+    expect(replayActiveBand(rows).replaced.size).toBe(0);
+  });
 });

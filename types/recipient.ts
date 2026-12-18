@@ -57,4 +57,11 @@ export interface GiftSuggestion {
    * single occasion, and the two views partition independently. */
   active_in_recipient: boolean;
   active_in_occasion: boolean;
+  /** The giver marked it "Keep in the mix". */
+  kept?: boolean;
+  /** The giver marked it as the gift they chose. */
+  chosen?: boolean;
+  /** Set on an idea generated to replace one the giver removed: the feedback
+   * action that removed the earlier idea. */
+  replaces_action?: string;
 }

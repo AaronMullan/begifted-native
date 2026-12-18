@@ -42,9 +42,18 @@ export type ScopeGap = {
   stalled: boolean;
 };
 
+/** An idea the giver removed, kept so its row can offer Undo while its slot
+ * waits on a replacement. */
+export type RemovedGiftSuggestion = GiftSuggestion & {
+  removed_at: string;
+  removed_action: GiftFeedbackAction;
+};
+
 export type GiftSuggestionsData = {
   /** Newest first, removed rows excluded. */
   suggestions: GiftSuggestion[];
+  /** Every removed row, in no particular order. */
+  removed: RemovedGiftSuggestion[];
   /** Keyed by `backfillScopeKey`. Kept apart from the rows because a scope
    * whose every idea was removed has no row left to carry its gap. */
   scopes: Record<string, ScopeGap>;
@@ -58,7 +67,7 @@ export async function fetchGiftSuggestions(
 ): Promise<GiftSuggestionsData> {
   // Fetch suggestions and any "removal" feedback in parallel so rejected/owned/
   // problem gifts stay hidden across refetches, not just optimistically (DEV-108).
-  const [suggestionsRes, removedRes] = await Promise.all([
+  const [suggestionsRes, feedbackRes] = await Promise.all([
     supabase
       .from("gift_suggestions")
       .select("*")
@@ -72,13 +81,12 @@ export async function fetchGiftSuggestions(
       .order("generated_at", { ascending: false }),
     supabase
       .from("gift_feedback")
-      .select("gift_suggestion_id, created_at")
-      .eq("recipient_id", recipientId)
-      .in("action", GIFT_REMOVAL_ACTIONS),
+      .select("gift_suggestion_id, action, created_at")
+      .eq("recipient_id", recipientId),
   ]);
 
   if (suggestionsRes.error) throw suggestionsRes.error;
-  if (removedRes.error) throw removedRes.error;
+  if (feedbackRes.error) throw feedbackRes.error;
 
   const rows = suggestionsRes.data ?? [];
 
@@ -87,10 +95,18 @@ export async function fetchGiftSuggestions(
   // Taken by comparison rather than by query order so a row cap can't decide
   // which removal counts.
   const removedAt = new Map<string, string>();
-  for (const row of removedRes.data ?? []) {
+  const removedAction = new Map<string, GiftFeedbackAction>();
+  const kept = new Set<string>();
+  const chosen = new Set<string>();
+  for (const row of feedbackRes.data ?? []) {
+    const action = row.action as GiftFeedbackAction;
+    if (action === "keep_in_mix") kept.add(row.gift_suggestion_id);
+    if (action === "chose") chosen.add(row.gift_suggestion_id);
+    if (!GIFT_REMOVAL_ACTIONS.includes(action)) continue;
     const seen = removedAt.get(row.gift_suggestion_id);
     if (seen === undefined || row.created_at < seen) {
       removedAt.set(row.gift_suggestion_id, row.created_at);
+      removedAction.set(row.gift_suggestion_id, action);
     }
   }
 
@@ -148,14 +164,30 @@ export async function fetchGiftSuggestions(
 
   const suggestions = rows
     .filter((s) => !removedAt.has(s.id))
+    .map((s) => {
+      const band = occasionBands.get(s.occasion_id ?? "");
+      const replacedId = band?.replaced.get(s.id);
+      return {
+        ...s,
+        active_in_recipient: recipientBand.active.has(s.id),
+        active_in_occasion: band?.active.has(s.id) ?? false,
+        kept: kept.has(s.id),
+        chosen: chosen.has(s.id),
+        replaces_action: replacedId ? removedAction.get(replacedId) : undefined,
+      };
+    });
+
+  const removed = rows
+    .filter((s) => removedAt.has(s.id))
     .map((s) => ({
       ...s,
-      active_in_recipient: recipientBand.active.has(s.id),
-      active_in_occasion:
-        occasionBands.get(s.occasion_id ?? "")?.active.has(s.id) ?? false,
+      active_in_recipient: false,
+      active_in_occasion: false,
+      removed_at: removedAt.get(s.id)!,
+      removed_action: removedAction.get(s.id)!,
     }));
 
-  return { suggestions, scopes };
+  return { suggestions, removed, scopes };
 }
 
 export const GIFT_FEEDBACK_ACTIONS = [
@@ -247,6 +279,110 @@ export async function insertGiftFeedback(
 
   if (error) throw error;
   return data;
+}
+
+/**
+ * Take back a removal: the idea returns to the list and its title leaves the
+ * avoid list the removal put it on. The backend re-reads the list's capacity
+ * before it stores a replacement, so a search still running for this slot
+ * stores nothing once the idea is back.
+ */
+export async function undoGiftRemoval(suggestion: {
+  id: string;
+  recipient_id: string;
+  title: string;
+}): Promise<void> {
+  // RLS turns a delete it doesn't allow into a silent no-op, so the deleted
+  // rows are read back.
+  const { data, error } = await supabase
+    .from("gift_feedback")
+    .delete()
+    .eq("gift_suggestion_id", suggestion.id)
+    .in("action", GIFT_REMOVAL_ACTIONS)
+    .select("id");
+  if (error) throw error;
+  if (!data?.length) throw new Error("No removal was undone");
+
+  // Best effort: the idea is already back, and a title left on the avoid list
+  // only keeps that one product from being suggested again.
+  const { data: recipient, error: readError } = await supabase
+    .from("recipients")
+    .select("avoid_list")
+    .eq("id", suggestion.recipient_id)
+    .single();
+  const avoidList: string[] = recipient?.avoid_list ?? [];
+  if (readError || !avoidList.includes(suggestion.title)) return;
+  const { error: updateError } = await supabase
+    .from("recipients")
+    .update({ avoid_list: avoidList.filter((t) => t !== suggestion.title) })
+    .eq("id", suggestion.recipient_id);
+  if (updateError) {
+    console.warn("[undo-removal] avoid list not restored:", updateError);
+  }
+}
+
+/** The occasion's `chose` rows for every idea except `keepSuggestionId`. */
+const otherChoices = (occasionId: string, keepSuggestionId: string | null) => {
+  const query = supabase
+    .from("gift_feedback")
+    .select("id")
+    .eq("occasion_id", occasionId)
+    .eq("action", "chose");
+  return keepSuggestionId
+    ? query.neq("gift_suggestion_id", keepSuggestionId)
+    : query;
+};
+
+/**
+ * Take back "I chose this". The occasion goes back to unfulfilled, which is
+ * what restarts its reminders and idea sets, unless another idea is still
+ * marked as chosen for it.
+ */
+export async function undoGiftChoice(
+  suggestionId: string,
+  occasionId: string | null
+): Promise<void> {
+  const { data, error } = await supabase
+    .from("gift_feedback")
+    .delete()
+    .eq("gift_suggestion_id", suggestionId)
+    .eq("action", "chose")
+    .select("id");
+  if (error) throw error;
+  if (!data?.length) throw new Error("No choice was undone");
+  if (!occasionId) return;
+
+  const { data: others, error: othersError } = await otherChoices(
+    occasionId,
+    null
+  );
+  if (othersError) throw othersError;
+  if (others.length > 0) return;
+  const { data: updated, error: occasionError } = await supabase
+    .from("occasions")
+    .update({ fulfilled_at: null })
+    .eq("id", occasionId)
+    .select("id");
+  if (occasionError) throw occasionError;
+  if (!updated?.length) throw new Error("Occasion was not reopened");
+}
+
+/** One gift per occasion: drops the choice from every other idea for it. */
+export async function clearOtherGiftChoices(
+  occasionId: string,
+  keepSuggestionId: string
+): Promise<void> {
+  const { data, error } = await otherChoices(occasionId, keepSuggestionId);
+  if (error) throw error;
+  if (data.length === 0) return;
+  const { error: deleteError } = await supabase
+    .from("gift_feedback")
+    .delete()
+    .in(
+      "id",
+      data.map((row) => row.id)
+    );
+  if (deleteError) throw deleteError;
 }
 
 export interface OutboundClick {

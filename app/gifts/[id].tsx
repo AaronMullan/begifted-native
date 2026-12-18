@@ -1,25 +1,28 @@
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { ActivityIndicator, Text } from "react-native-paper";
-import { MaterialIcons } from "@expo/vector-icons";
+import { ActivityIndicator, Button, Text } from "react-native-paper";
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { Colors } from "../../lib/colors";
 import { Typography } from "../../lib/typography";
+import { Spacing } from "../../lib/spacing";
 import { BOTTOM_NAV_HEIGHT } from "../../lib/constants";
 import { logProductEvent } from "../../lib/api";
 import { useAuth } from "../../hooks/use-auth";
 import { useRecipient } from "../../hooks/use-recipient";
 import { useGiftSuggestions } from "../../hooks/use-gift-suggestions";
 import { useGiftIdeasState } from "../../hooks/use-gift-ideas-state";
+import { useRecipientOccasions } from "../../hooks/use-occasion-mutations";
 import GradientBackground from "../../components/GradientBackground";
 import GiftSuggestionsList from "../../components/gifts/GiftSuggestionsList";
+import GiftIdeasList from "../../components/gifts/ideas/GiftIdeasList";
+import {
+  occasionLine,
+  statusLine,
+} from "../../components/gifts/ideas/idea-copy";
 import PastGiftsSection from "../../components/gifts/PastGiftsSection";
 import { partitionSuggestions } from "../../components/gifts/partition";
 import { backfillScopeKey } from "../../lib/api/gifts";
-
-/** Gap left above an expanded card once it's scrolled to the top of the visible
- * area, so it sits a touch below the sticky header rather than flush against it. */
-const CARD_SCROLL_TOP_GAP = 12;
+import { possessive } from "../../utils/home-occasions";
 
 const firstName = (name?: string) => {
   if (!name) return "";
@@ -28,39 +31,63 @@ const firstName = (name?: string) => {
 
 type GiftIdeasHeaderProps = {
   name: string;
+  /** Where the back link returns to: "Home" or "People". */
+  backLabel: string;
+  onBack: () => void;
+  /** "Birthday Sep 2 · aim to order by Aug 26"; empty hides the line. */
+  occasionLine: string;
+  /** "1 in the mix · 1 new idea · 1 to review"; empty hides the line. */
+  statusLine: string;
   onAboutPress: () => void;
 };
 
-function GiftIdeasHeader({ name, onAboutPress }: GiftIdeasHeaderProps) {
-  const possessive = name ? `${name}'s` : "Their";
+function GiftIdeasHeader({
+  name,
+  backLabel,
+  onBack,
+  occasionLine,
+  statusLine,
+  onAboutPress,
+}: GiftIdeasHeaderProps) {
+  const title = name ? `${possessive(name)} Gift Ideas` : "Gift Ideas";
   const aboutLabel = name ? `About ${name}` : "About them";
 
   return (
     <View style={styles.header}>
-      <Text style={styles.title}>{possessive}</Text>
-      <Text style={styles.title}>Gift Ideas</Text>
       <Pressable
-        onPress={onAboutPress}
+        onPress={onBack}
         accessibilityRole="link"
-        accessibilityLabel={aboutLabel}
-        style={styles.aboutRow}
+        accessibilityLabel={`Back to ${backLabel}`}
+        hitSlop={12}
+        style={styles.back}
       >
-        <Text style={styles.aboutLabel}>{aboutLabel}</Text>
-        <MaterialIcons
-          name="chevron-right"
-          size={14}
-          color={Colors.brand.gold}
-        />
+        <Text style={styles.backLabel}>‹ {backLabel}</Text>
       </Pressable>
+      <Text style={styles.title}>{title}</Text>
+      {occasionLine ? (
+        <Text style={styles.occasionLine}>{occasionLine}</Text>
+      ) : null}
+      {statusLine ? <Text style={styles.statusLine}>{statusLine}</Text> : null}
+      <Button
+        mode="outlined"
+        onPress={onAboutPress}
+        textColor={Colors.brand.darkTeal}
+        style={styles.about}
+        contentStyle={styles.aboutContent}
+        labelStyle={styles.aboutLabel}
+      >
+        {aboutLabel} ›
+      </Button>
     </View>
   );
 }
 
 export default function GiftIdeasPage() {
   const router = useRouter();
-  const { id, occasionId } = useLocalSearchParams<{
+  const { id, occasionId, from } = useLocalSearchParams<{
     id: string;
     occasionId?: string;
+    from?: string;
   }>();
   // Every Home card pushes a fresh instance of this screen, so the param only
   // needs to seed the filter; the user can clear it on-screen to see every
@@ -78,16 +105,17 @@ export default function GiftIdeasPage() {
   } = useGiftSuggestions(id);
   const suggestions = suggestionsData?.suggestions ?? [];
   const { user } = useAuth();
+  const { data: occasions } = useRecipientOccasions(id);
   const scrollRef = useRef<ScrollView>(null);
-  const contentRef = useRef<View>(null);
 
   // Log recommendations_viewed once per screen visit, when suggestions have
   // actually loaded and there is something to view. The count must be the
   // partition the list renders: an occasion filter can leave the screen on
   // its empty state while older suggestions for other occasions exist.
-  const { visible, active, past } = partitionSuggestions(
+  const { visible, active, past, pendingSlots } = partitionSuggestions(
     suggestions,
-    occasionFilter
+    occasionFilter,
+    suggestionsData?.scopes?.[backfillScopeKey(id, occasionFilter)]
   );
   const visibleSuggestionCount = visible.length;
   // A failed fetch with nothing cached must not read as "no ideas".
@@ -157,30 +185,16 @@ export default function GiftIdeasPage() {
     if (id) router.push(`/person/${id}?tab=details`);
   };
 
-  // Scroll a freshly-expanded gift card so its top lands just below the header.
-  // Measuring against the content view (not the screen) yields the card's offset
-  // within the scroll content; the viewport already begins below the in-flow
-  // header, and the nav clearance at the end of the scroll content (inside the
-  // past band, or as bottom padding when there is none) keeps the card clear of
-  // the bottom nav.
-  // The card top is a stable anchor (it depends only on the fixed-height
-  // collapsed rows above it), so a late-loading image never moves it (DEV-185).
-  const handleScrollCardIntoView = (node: View | null) => {
-    const content = contentRef.current;
-    if (!node || !content) return;
-    // Pass the content view instance directly — the New Architecture's
-    // measureLayout requires a ref to a native component, not a node handle.
-    node.measureLayout(
-      content,
-      (_x, y) => {
-        scrollRef.current?.scrollTo({
-          y: Math.max(0, y - CARD_SCROLL_TOP_GAP),
-          animated: true,
-        });
-      },
-      () => {}
-    );
+  const handleBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace("/");
   };
+
+  const filteredOccasion =
+    occasions?.find((o) => o.id === occasionFilter) ?? null;
+  // Ideas or held slots are on screen; otherwise the list has only an empty
+  // state to show.
+  const hasIdeas = active.length > 0 || pendingSlots > 0;
 
   if (isLoading && suggestions.length === 0) {
     return (
@@ -202,23 +216,62 @@ export default function GiftIdeasPage() {
           { paddingBottom: hasPastBand ? 0 : navClearance },
         ]}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
       >
-        <View ref={contentRef} style={styles.content}>
-          <GiftIdeasHeader name={name} onAboutPress={handleAboutPress} />
-          <GiftSuggestionsList
-            recipientId={id}
-            suggestions={suggestions}
-            scopes={suggestionsData?.scopes ?? {}}
-            recipientName={name}
-            emptyState={emptyState}
-            notifiesWhenReady={notifiesWhenReady}
-            stateOccasionType={stateOccasionType}
-            onRetryLoad={loadFailed ? () => refetchSuggestions() : undefined}
-            onRetryGeneration={retryGeneration}
-            occasionId={occasionFilter}
-            onClearOccasionFilter={() => setOccasionFilter(null)}
-            onScrollCardIntoView={handleScrollCardIntoView}
+        <View style={styles.content}>
+          <GiftIdeasHeader
+            name={name}
+            backLabel={from === "people" ? "People" : "Home"}
+            onBack={handleBack}
+            occasionLine={occasionLine(
+              filteredOccasion,
+              name,
+              active.some((s) => s.chosen)
+            )}
+            statusLine={active.some((s) => s.chosen) ? "" : statusLine(active)}
+            onAboutPress={handleAboutPress}
           />
+          {hasIdeas && suggestionsData ? (
+            <View>
+              {occasionFilter && (
+                <Button
+                  mode="text"
+                  compact
+                  onPress={() => setOccasionFilter(null)}
+                  textColor={Colors.brand.gold}
+                  style={styles.viewAll}
+                  labelStyle={styles.viewAllLabel}
+                >
+                  View all gifts ›
+                </Button>
+              )}
+              <GiftIdeasList
+                recipientId={id}
+                data={suggestionsData}
+                recipientName={name}
+                occasions={occasions ?? []}
+                occasionId={occasionFilter}
+                onOpenIdea={() =>
+                  scrollRef.current?.scrollTo({ y: 0, animated: true })
+                }
+              />
+            </View>
+          ) : (
+            <GiftSuggestionsList
+              recipientId={id}
+              suggestions={suggestions}
+              scopes={suggestionsData?.scopes ?? {}}
+              recipientName={name}
+              emptyState={emptyState}
+              notifiesWhenReady={notifiesWhenReady}
+              stateOccasionType={stateOccasionType}
+              onRetryLoad={loadFailed ? () => refetchSuggestions() : undefined}
+              onRetryGeneration={retryGeneration}
+              occasionId={occasionFilter}
+              onClearOccasionFilter={() => setOccasionFilter(null)}
+            />
+          )}
         </View>
         {/* Full-bleed band — outside the horizontally-padded content column. */}
         <View style={styles.pastSection}>
@@ -249,25 +302,57 @@ const styles = StyleSheet.create({
     paddingTop: 20,
   },
   content: {
-    paddingHorizontal: 20,
-    gap: 20,
+    paddingHorizontal: Spacing.screenGutter,
+    gap: 14,
   },
+  // Figma 1.1 (in 7052:10497): back link, one-line title, 13pt date and
+  // status lines, then the 41pt "About" pill 12pt below them.
   header: {
-    gap: 2,
+    alignItems: "flex-start",
+  },
+  back: {
+    marginBottom: 10,
+  },
+  backLabel: {
+    ...Typography.messageLink,
+    color: Colors.brand.mediumTeal,
   },
   title: {
     ...Typography.h1,
     color: Colors.brand.darkTeal,
   },
-  aboutRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 2,
-    marginTop: 6,
+  occasionLine: {
+    ...Typography.leadStatusDetail,
+    color: Colors.brand.mediumTeal,
+    marginTop: 4,
+  },
+  statusLine: {
+    ...Typography.messageLink,
+    color: Colors.brand.gold,
+    marginTop: 4,
+  },
+  about: {
+    marginTop: 12,
+    borderRadius: 21,
+    borderWidth: 1.5,
+    borderColor: Colors.brand.mediumTeal,
+  },
+  aboutContent: {
+    height: 41,
   },
   aboutLabel: {
+    ...Typography.momentBarTitle,
+    marginVertical: 0,
+    marginHorizontal: 18,
+  },
+  viewAll: {
+    alignSelf: "flex-end",
+    marginRight: -8,
+    marginBottom: 4,
+  },
+  viewAllLabel: {
     ...Typography.largeCta,
-    color: Colors.brand.gold,
+    marginVertical: 0,
   },
   pastSection: {
     // Active cards → band gap from the frame (4306:1620: 20pt).
