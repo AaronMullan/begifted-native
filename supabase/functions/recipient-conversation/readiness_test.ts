@@ -3,6 +3,7 @@ import {
   BIRTHDAY_ASK_CAP,
   countBirthdayAsks,
   deriveAddRecipientReadiness,
+  isCalendarHoliday,
 } from "./readiness.ts";
 import type { ContextInfo } from "../types.ts";
 
@@ -645,5 +646,89 @@ Deno.test(
       countBirthdayAsks([assistant("When is Daniel's birthday?")]),
       0
     );
+  }
+);
+
+Deno.test(
+  "a calendar holiday the extractor lists as pending does not hold timing",
+  () => {
+    const derived = deriveAddRecipientReadiness(
+      base({
+        birthday: "03-04",
+        occasions_mentioned: ["birthday", "christmas", "father's day"],
+        needs_occasion_date: true,
+        occasion_needing_date: "Father's Day",
+        occasions_needing_dates: ["Christmas", "father's day"],
+      })
+    );
+    assertEquals(derived.pendingDates, []);
+    assertEquals(derived.hasTiming, true);
+    assertEquals(derived.state, "captured_needs_price");
+  }
+);
+
+Deno.test(
+  "a personal date still holds timing beside a calendar holiday",
+  () => {
+    const derived = deriveAddRecipientReadiness(
+      base({
+        birthday: "03-04",
+        occasions_mentioned: ["birthday", "anniversary", "christmas"],
+        occasions_needing_dates: ["wedding anniversary", "Christmas"],
+      })
+    );
+    assertEquals(derived.pendingDates, ["wedding anniversary"]);
+    assertEquals(derived.state, "captured_needs_timing");
+  }
+);
+
+Deno.test(
+  "isCalendarHoliday matches the holiday, not an event named after it",
+  () => {
+    for (const name of [
+      "Christmas",
+      "christmas day",
+      "Father’s Day",
+      "Arthur's Father's Day",
+      "mothers day",
+      "Valentine's Day",
+      "Thanksgiving",
+      "New Year's Day",
+      "Hanukkah",
+      "Eid al-Fitr",
+    ]) {
+      assert(isCalendarHoliday(name), name);
+    }
+    for (const name of [
+      "Christmas party",
+      "Christmas Eve",
+      "New Year's Eve",
+      "Mother's Day (UK)",
+      "birthday",
+      "wedding anniversary",
+      "graduation",
+      "father's retirement",
+      "",
+      null,
+    ]) {
+      assert(!isCalendarHoliday(name), String(name));
+    }
+  }
+);
+
+Deno.test(
+  "an occasion flagged only by the single flag is on the pending list",
+  () => {
+    const derived = deriveAddRecipientReadiness(
+      base({
+        birthday: "03-04",
+        occasions_mentioned: ["birthday", "anniversary", "christmas"],
+        needs_occasion_date: true,
+        occasion_needing_date: "anniversary",
+        occasions_needing_dates: [],
+      })
+    );
+    assertEquals(derived.pendingDates, ["anniversary"]);
+    assertEquals(derived.state, "captured_needs_timing");
   }
 );

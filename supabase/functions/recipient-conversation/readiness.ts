@@ -55,6 +55,58 @@ const OWN_BIRTHDAY_RE =
 const BIRTHDAY_RANGE_RE = /^(?:--)?(\d{2})-(\d{2})\/(?:--)?(\d{2})-(\d{2})$/;
 // Wider than a month is not timing a gift can be planned around.
 const MAX_RANGE_DAYS = 31;
+// Calendar holidays the app dates without the user. The extractor is told to
+// leave these out of its pending list and now and then lists one anyway, which
+// would hold timing open on a date the user should never be asked for. Only
+// names the app's own date lookup resolves belong here: anything else skipped
+// would be saved with no date at all.
+const CALENDAR_HOLIDAYS = [
+  "christmas",
+  "christmas day",
+  "valentines day",
+  "new years",
+  "new years day",
+  "easter",
+  "mothers day",
+  "fathers day",
+  "independence day",
+  "juneteenth",
+  "halloween",
+  "veterans day",
+  "thanksgiving",
+  "hanukkah",
+  "chanukah",
+  "kwanzaa",
+  "diwali",
+  "passover",
+  "lunar new year",
+  "chinese new year",
+  "eid",
+  "eid al fitr",
+  "eid al adha",
+  "st patricks day",
+  "cinco de mayo",
+];
+
+/**
+ * True when the entry is the holiday itself, with or without an owner in front
+ * ("Arthur's Father's Day"). An event named after a holiday ("Christmas
+ * party") or a variant the lookup cannot date ("Christmas Eve", "Mother's Day
+ * (UK)") is not one.
+ */
+export function isCalendarHoliday(occasion: unknown): boolean {
+  if (typeof occasion !== "string") return false;
+  const normalized = occasion
+    .toLowerCase()
+    .replace(/['’.]/g, "")
+    .replace(/-/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return CALENDAR_HOLIDAYS.some(
+    (holiday) => normalized === holiday || normalized.endsWith(` ${holiday}`)
+  );
+}
+
 // The exact ask, then the prompt's one approximate ask ("About when…?"). A user
 // who has answered both without a date does not know it; a third ask can only
 // loop.
@@ -180,9 +232,11 @@ export function deriveAddRecipientReadiness(
   const birthdayDeclined = !birthdayDate && birthdayAsks >= BIRTHDAY_ASK_CAP;
   const birthdayNeedsDate =
     mentionsBirthday(occasionsMentioned) && !birthdayDate && !birthdayDeclined;
-  const extractorPending = Array.isArray(contextInfo.occasions_needing_dates)
-    ? contextInfo.occasions_needing_dates
-    : [];
+  const extractorPending = (
+    Array.isArray(contextInfo.occasions_needing_dates)
+      ? contextInfo.occasions_needing_dates
+      : []
+  ).filter((o) => !isCalendarHoliday(o));
   // The reverse backstop: once birthday timing is captured — an exact day or
   // an approximate range ("03-08/03-14") — the extractor's own flags must not
   // keep asking for it. It tends to still list a birthday with approximate
@@ -192,14 +246,29 @@ export function deriveAddRecipientReadiness(
   const pendingDates = birthdaySettled
     ? extractorPending.filter((o) => !OWN_BIRTHDAY_RE.test(String(o)))
     : [...extractorPending];
+  const singlePending = contextInfo.occasion_needing_date;
+  const singlePendingIsSettledBirthday =
+    birthdaySettled && OWN_BIRTHDAY_RE.test(String(singlePending ?? ""));
+  const needsOccasionDate =
+    !!contextInfo.needs_occasion_date &&
+    !singlePendingIsSettledBirthday &&
+    !isCalendarHoliday(singlePending);
+  // The extractor sometimes raises only its single flag and leaves the list
+  // empty. The list is what the reply model is told to ask from, so the flagged
+  // occasion has to be on it.
+  if (
+    needsOccasionDate &&
+    typeof singlePending === "string" &&
+    singlePending.trim() &&
+    !pendingDates.some(
+      (o) => String(o).toLowerCase() === singlePending.trim().toLowerCase()
+    )
+  ) {
+    pendingDates.push(singlePending.trim());
+  }
   if (birthdayNeedsDate && !mentionsBirthday(pendingDates)) {
     pendingDates.push("birthday");
   }
-  const singlePendingIsSettledBirthday =
-    birthdaySettled &&
-    OWN_BIRTHDAY_RE.test(String(contextInfo.occasion_needing_date ?? ""));
-  const needsOccasionDate =
-    !!contextInfo.needs_occasion_date && !singlePendingIsSettledBirthday;
   const hasTiming = !needsOccasionDate && pendingDates.length === 0;
 
   const hasPrice = !!contextInfo.has_price_guidance;

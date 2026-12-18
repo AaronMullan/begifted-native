@@ -137,7 +137,8 @@ export function buildStateGuidance(
   readinessState: string,
   recipientName: string,
   textureNeedsFollowup = false,
-  rules: IntakeRules = DEFAULT_INTAKE_RULES
+  rules: IntakeRules = DEFAULT_INTAKE_RULES,
+  pendingDates: string[] = []
 ): string {
   switch (readinessState) {
     case "not_captured":
@@ -150,7 +151,16 @@ export function buildStateGuidance(
       const later = requiredFieldsAfter(rules, "timing").map(
         (f) => FIELD_SHORT_NAMES[f]
       );
-      return `→ Occasion timing is incomplete. Ask for the next required date (one at a time).${
+      // Left to work out the next date itself, a model held on this state for
+      // several turns starts asking for the dates of the other occasions on
+      // the list, calendar holidays included.
+      const onlyThese =
+        pendingDates.length > 0
+          ? ` The only dates still needed from the user: ${pendingDates.join(
+              ", "
+            )}. Do not ask when any other occasion is; calendar holidays such as Christmas, Mother's Day and Father's Day never need a date from the user.`
+          : "";
+      return `→ Occasion timing is incomplete. Ask for the next required date (one at a time).${onlyThese}${
         later.length > 0
           ? ` Do not move to ${joinWithOr(
               later

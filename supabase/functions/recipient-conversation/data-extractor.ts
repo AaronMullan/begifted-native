@@ -29,7 +29,11 @@ import {
   SAFETY_PREAMBLE,
   isPreambleDecline,
 } from "./prompts.ts";
-import { countBirthdayAsks, deriveAddRecipientReadiness } from "./readiness.ts";
+import {
+  countBirthdayAsks,
+  deriveAddRecipientReadiness,
+  isCalendarHoliday,
+} from "./readiness.ts";
 import {
   DEFAULT_INTAKE_RULES,
   parseIntakeRules,
@@ -311,6 +315,7 @@ export async function handleConversation(
   // flow. Update flows don't have required anchors — the recipient already
   // exists, so the user decides when to save and the button is always visible.
   let textureNeedsFollowup = false;
+  let pendingDates: string[] = [];
   // Set only on the add_recipient ready turn; doubles as the ready-turn marker
   // for the post-processing below.
   let readyClosingFallback: string | null = null;
@@ -367,7 +372,15 @@ export async function handleConversation(
       contextInfo.needs_occasion_date = false;
       contextInfo.occasion_needing_date = null;
     }
+    // A holiday flagged here reads to the model as a date to ask for.
+    if (isCalendarHoliday(contextInfo.occasion_needing_date)) {
+      contextInfo.needs_occasion_date = false;
+      contextInfo.occasion_needing_date = null;
+    }
     textureNeedsFollowup = derived.textureNeedsFollowup;
+    pendingDates = derived.pendingDates.filter(
+      (o): o is string => typeof o === "string"
+    );
 
     // All anchors satisfied. The reply LLM always writes the closing, drawing
     // on the whole conversation; the fixed wrap-up line is only the fallback
@@ -393,7 +406,8 @@ export async function handleConversation(
     readinessState,
     recipientName,
     textureNeedsFollowup,
-    intakeRules
+    intakeRules,
+    pendingDates
   );
   const priorityGuidance = buildPriorityGuidance(contextInfo);
 
