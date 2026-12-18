@@ -612,22 +612,38 @@ Deno.test("a released birthday does not stand in for age", () => {
   assertEquals(derived.state, "captured_needs_age");
 });
 
-Deno.test("countBirthdayAsks counts only questions about the birthday", () => {
-  const assistant = (content: string) => ({ role: "assistant", content });
-  assertEquals(
-    countBirthdayAsks([
-      assistant(
-        "Who's the first person you'd like to plan for? Tell me who they are, when their birthday is, and what they're into."
-      ),
-      { role: "user", content: "When is his birthday? No idea." },
-      assistant("When is Daniel’s birthday?"),
-      assistant(
-        "About when should BeGifted be thinking for Daniel’s birthday?"
-      ),
-      assistant(
-        "Daniel’s birthday is off the list. When should BeGifted think about Christmas for Daniel?"
-      ),
-    ]),
-    2
-  );
-});
+Deno.test(
+  "countBirthdayAsks counts only questions asking for the birthday's date",
+  () => {
+    const assistant = (content: string) => ({ role: "assistant", content });
+    const user = (content: string) => ({ role: "user", content });
+    assertEquals(
+      countBirthdayAsks([
+        // Before the user's first turn: never an ask, even phrased as a question.
+        assistant(
+          "Who's the first person you'd like to plan for, when's their birthday, and what are they into?"
+        ),
+        user("My dad Daniel. When is his birthday? No idea."),
+        assistant(
+          "Besides Daniel’s birthday, is there anything else you'd like to plan for?"
+        ),
+        assistant(
+          "Is this for Daniel's birthday, Christmas, or something else?"
+        ),
+        assistant("How old will Daniel be on his birthday?"),
+        assistant("When is Daniel’s birthday?"),
+        assistant(
+          "Got it. “About when should BeGifted be thinking for Daniel’s birthday?”"
+        ),
+        assistant(
+          "Daniel’s birthday is off the list. When should BeGifted think about Christmas for Daniel?"
+        ),
+      ]),
+      2
+    );
+    assertEquals(
+      countBirthdayAsks([assistant("When is Daniel's birthday?")]),
+      0
+    );
+  }
+);

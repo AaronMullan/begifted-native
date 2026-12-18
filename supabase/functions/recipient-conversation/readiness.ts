@@ -60,22 +60,36 @@ const MAX_RANGE_DAYS = 31;
 // loop.
 export const BIRTHDAY_ASK_CAP = 2;
 
+// A question that asks for a date, as opposed to one that only mentions the
+// birthday ("Besides his birthday, anything else?", "How old will he be on his
+// birthday?").
+const DATE_ASK_RE =
+  /\bwhen\b|\b(?:what|which) (?:day|date)\b|\btime of year\b/i;
+// Closing quotes or brackets may follow the question mark.
+const QUESTION_END_RE = /\?["'”’)\]]*\s*$/;
+
 /**
- * How many assistant messages so far asked for the birthday. Only a sentence
- * that is itself a question counts, so an opener that lists the birthday among
- * things to tell ("Tell me … when their birthday is …") and a statement that
- * the birthday was dropped are not asks.
+ * How many assistant messages so far asked the user for the birthday's date.
+ * A sentence counts only when it is a question, names the birthday, and asks
+ * for timing. Messages before the user's first turn never count: an opener may
+ * name the birthday among several things to tell, and the user has not yet had
+ * a turn to answer it.
  */
 export function countBirthdayAsks(
   messages: { role: string; content: string }[]
 ): number {
-  return messages.filter(
+  const firstUserTurn = messages.findIndex((m) => m.role === "user");
+  if (firstUserTurn === -1) return 0;
+  return messages.slice(firstUserTurn).filter(
     (m) =>
       m.role === "assistant" &&
       String(m.content ?? "")
-        .split(/(?<=[.?!])\s+/)
+        .split(/(?<=[.?!]["'”’)\]]*)\s+/)
         .some(
-          (sentence) => /\?\s*$/.test(sentence) && BIRTHDAY_RE.test(sentence)
+          (sentence) =>
+            QUESTION_END_RE.test(sentence) &&
+            BIRTHDAY_RE.test(sentence) &&
+            DATE_ASK_RE.test(sentence)
         )
   ).length;
 }
