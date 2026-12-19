@@ -936,15 +936,17 @@ export default function RecipientEditPage() {
     return <Redirect href="/" />;
   }
 
+  // The screen opens on either tab; its wait line names what the person came
+  // for. The person's record has to load before either tab can render.
+  const loadingThing =
+    activeTab === "gifts" ? "the gift ideas" : "this person's profile";
+
   if (recipientPending && !recipientError) {
     return (
       <View style={styles.container}>
         <GradientBackground />
         <View style={styles.loadingPlaceholder}>
-          <StateMessage
-            loading
-            message={StateCopy.inProgress("this person's profile")}
-          />
+          <StateMessage loading message={StateCopy.inProgress(loadingThing)} />
         </View>
       </View>
     );
