@@ -936,8 +936,8 @@ export default function RecipientEditPage() {
     return <Redirect href="/" />;
   }
 
-  // The screen opens on either tab; its wait and failure lines name what the
-  // person came for.
+  // The screen opens on either tab; its wait line names what the person came
+  // for. The person's record has to load before either tab can render.
   const loadingThing =
     activeTab === "gifts" ? "the gift ideas" : "this person's profile";
 
@@ -960,7 +960,7 @@ export default function RecipientEditPage() {
         <GradientBackground />
         <View style={styles.loadingPlaceholder}>
           <StateMessage
-            message={StateCopy.loadFailed(loadingThing)}
+            message={StateCopy.loadFailed("this person's profile")}
             onRetry={refetchRecipient}
             retrying={refetchingRecipient}
           />
