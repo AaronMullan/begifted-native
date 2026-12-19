@@ -203,6 +203,24 @@ describe("pastIdeaGroups", () => {
     expect(groups.map((g) => g.heading)).toEqual(["Birthday · Sep 2026"]);
   });
 
+  it("leaves a current idea generated many months ahead of its day off the list", () => {
+    expect(
+      pastIdeaGroups(
+        [
+          idea({
+            id: "early",
+            occasion_id: "bday",
+            generated_at: "2026-01-10T00:00:00Z",
+            chosen: true,
+          }),
+        ],
+        occasions,
+        "Maya",
+        new Date(2026, 5, 1)
+      )
+    ).toEqual([]);
+  });
+
   it("keeps a replacement that landed just after the day with that year's occasion", () => {
     const groups = pastIdeaGroups(
       [

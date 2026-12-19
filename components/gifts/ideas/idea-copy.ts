@@ -190,11 +190,15 @@ export type PastIdeaGroup = {
   ideas: PastIdea[];
 };
 
+/** A replacement for a removed idea can land shortly after the day itself
+ * and still belongs to that day, not to next year's. */
+const LATE_ARRIVAL_DAYS = 14;
+
 /**
  * The date of the occasion an idea was generated for. An annual occasion's row
  * is re-dated every year, so its stored year says nothing about an older
- * idea: the idea belongs to the occurrence nearest its generation. Nearest,
- * not next, because a replacement can land just after the day itself.
+ * idea: the idea belongs to the first occurrence after its generation, however
+ * far ahead that is.
  */
 function ideaOccasionDate(
   suggestion: GiftSuggestion,
@@ -203,16 +207,17 @@ function ideaOccasionDate(
   const generated = suggestion.generated_at.slice(0, 10);
   if (!occasion?.date) return generated;
   if (!occasion.is_annual) return occasion.date;
-  const monthDay = occasion.date.slice(-5);
-  const year = Number(generated.slice(0, 4));
   const generatedAt = Date.parse(generated);
-  return [year - 1, year, year + 1]
-    .map((y) => `${y}-${monthDay}`)
-    .sort(
-      (x, y) =>
-        Math.abs(Date.parse(x) - generatedAt) -
-        Math.abs(Date.parse(y) - generatedAt)
-    )[0];
+  if (Number.isNaN(generatedAt)) return occasion.date;
+  const from = new Date(generatedAt - LATE_ARRIVAL_DAYS * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
+  // Compared as text so Feb 29 needs no calendar arithmetic.
+  const monthDay = occasion.date.slice(-5);
+  const year = Number(from.slice(0, 4));
+  return monthDay >= from.slice(5)
+    ? `${year}-${monthDay}`
+    : `${year + 1}-${monthDay}`;
 }
 
 /**
