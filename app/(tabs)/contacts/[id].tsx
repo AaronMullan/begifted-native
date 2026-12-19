@@ -936,15 +936,17 @@ export default function RecipientEditPage() {
     return <Redirect href="/" />;
   }
 
+  // The screen opens on either tab; its wait and failure lines name what the
+  // person came for.
+  const loadingThing =
+    activeTab === "gifts" ? "the gift ideas" : "this person's profile";
+
   if (recipientPending && !recipientError) {
     return (
       <View style={styles.container}>
         <GradientBackground />
         <View style={styles.loadingPlaceholder}>
-          <StateMessage
-            loading
-            message={StateCopy.inProgress("this person's profile")}
-          />
+          <StateMessage loading message={StateCopy.inProgress(loadingThing)} />
         </View>
       </View>
     );
@@ -958,7 +960,7 @@ export default function RecipientEditPage() {
         <GradientBackground />
         <View style={styles.loadingPlaceholder}>
           <StateMessage
-            message={StateCopy.loadFailed("this person's profile")}
+            message={StateCopy.loadFailed(loadingThing)}
             onRetry={refetchRecipient}
             retrying={refetchingRecipient}
           />
