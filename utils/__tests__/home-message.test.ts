@@ -242,7 +242,37 @@ describe("homeIdeaStatus", () => {
     expect(status("not_due")).toBe("on_the_way");
     expect(status("failed")).toBe("failed");
     expect(status("no_results")).toBe("no_results");
-    expect(status("empty")).toBeNull();
+    expect(status("empty")).toBe("none");
+  });
+
+  it("reads a removed idea's pending replacement as on the way", () => {
+    const status = (replacement: "pending" | "stalled") =>
+      homeIdeaStatus({
+        occasion: occasion("a", 7),
+        ideas: { ...ready(0), replacement },
+        emptyState: "empty",
+      });
+    expect(status("pending")).toBe("on_the_way");
+  });
+
+  it("lets this year's run outrank a stalled gap from an older set", () => {
+    expect(
+      homeIdeaStatus({
+        occasion: occasion("a", 7),
+        ideas: { ...ready(0), replacement: "stalled" },
+        emptyState: "generating",
+      })
+    ).toBe("on_the_way");
+  });
+
+  it("says so when the ideas could not be read", () => {
+    expect(
+      homeIdeaStatus({
+        occasion: occasion("a", 7),
+        ideas: { ...ready(0), loadFailed: true },
+        emptyState: "scheduled",
+      })
+    ).toBe("load_failed");
   });
 
   it("reports ready ideas whatever the last run said", () => {
