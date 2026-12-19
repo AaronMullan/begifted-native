@@ -15,11 +15,14 @@ import { useRecipientOccasions } from "../../hooks/use-occasion-mutations";
 import GradientBackground from "../../components/GradientBackground";
 import GiftSuggestionsList from "../../components/gifts/GiftSuggestionsList";
 import GiftIdeasList from "../../components/gifts/ideas/GiftIdeasList";
+import FindingIdeasCard from "../../components/gifts/ideas/FindingIdeasCard";
+import PastIdeasRow from "../../components/gifts/ideas/PastIdeasRow";
 import {
+  findingIdeasBody,
   occasionLine,
+  pastIdeaGroups,
   statusLine,
 } from "../../components/gifts/ideas/idea-copy";
-import PastGiftsSection from "../../components/gifts/PastGiftsSection";
 import { partitionSuggestions } from "../../components/gifts/partition";
 import { backfillScopeKey } from "../../lib/api/gifts";
 import { possessive } from "../../utils/home-occasions";
@@ -142,10 +145,7 @@ export default function GiftIdeasPage() {
         suggestionsData?.scopes?.[backfillScopeKey(id, occasionFilter)]
       ).pendingSlots === 0,
   });
-  // When the past band renders it is the last thing in the scroll, so it
-  // carries the nav clearance itself and its fill reaches the nav.
   const navClearance = BOTTOM_NAV_HEIGHT + 32;
-  const hasPastBand = past.length > 0;
   const loggedViewRef = useRef(false);
   useEffect(() => {
     if (loggedViewRef.current) return;
@@ -195,6 +195,12 @@ export default function GiftIdeasPage() {
   // Ideas or held slots are on screen; otherwise the list has only an empty
   // state to show.
   const hasIdeas = active.length > 0 || pendingSlots > 0;
+  // A run under way, or one the daily pass will start: either way the ideas
+  // are coming and nothing else needs saying.
+  const findingIdeas =
+    !hasIdeas && (emptyState === "generating" || emptyState === "scheduled");
+  const hasPastIdeas =
+    pastIdeaGroups(suggestions, occasions ?? [], name).length > 0;
 
   if (isLoading && suggestions.length === 0) {
     return (
@@ -213,7 +219,7 @@ export default function GiftIdeasPage() {
         style={styles.scroll}
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: hasPastBand ? 0 : navClearance },
+          { paddingBottom: navClearance },
         ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -257,6 +263,18 @@ export default function GiftIdeasPage() {
                 }
               />
             </View>
+          ) : findingIdeas ? (
+            <FindingIdeasCard
+              recipientName={name}
+              body={findingIdeasBody(
+                recipient,
+                name,
+                // The daily pass pushes when its set lands; a run this screen
+                // asked for does only when the hook says so.
+                emptyState === "scheduled" || notifiesWhenReady
+              )}
+              onTellMore={from === "people" ? undefined : handleAboutPress}
+            />
           ) : (
             <GiftSuggestionsList
               recipientId={id}
@@ -272,14 +290,9 @@ export default function GiftIdeasPage() {
               onClearOccasionFilter={() => setOccasionFilter(null)}
             />
           )}
-        </View>
-        {/* Full-bleed band — outside the horizontally-padded content column. */}
-        <View style={styles.pastSection}>
-          <PastGiftsSection
-            suggestions={suggestions}
-            occasionId={occasionFilter}
-            bottomInset={navClearance}
-          />
+          {hasPastIdeas ? (
+            <PastIdeasRow onPress={() => router.push(`/gifts/past/${id}`)} />
+          ) : null}
         </View>
       </ScrollView>
     </View>
@@ -353,11 +366,6 @@ const styles = StyleSheet.create({
   viewAllLabel: {
     ...Typography.largeCta,
     marginVertical: 0,
-  },
-  pastSection: {
-    // Active cards → band gap from the frame (4306:1620: 20pt).
-    marginTop: 20,
-    flexGrow: 1,
   },
   centered: {
     flex: 1,

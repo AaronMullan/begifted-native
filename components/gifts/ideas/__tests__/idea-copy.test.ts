@@ -1,4 +1,9 @@
-import { occasionLine, statusLine } from "../idea-copy";
+import {
+  findingIdeasBody,
+  occasionLine,
+  pastIdeaGroups,
+  statusLine,
+} from "../idea-copy";
 import type { GiftSuggestion } from "../../../../types/recipient";
 
 const idea = (overrides: Partial<GiftSuggestion>): GiftSuggestion => ({
@@ -61,5 +66,128 @@ describe("statusLine", () => {
     expect(
       statusLine([idea({ kept: true, replaces_action: "price_off" }), idea({})])
     ).toBe("1 in the mix · 1 to review");
+  });
+});
+
+describe("findingIdeasBody", () => {
+  it("lists two interests and the budget, and promises word when a push follows", () => {
+    expect(
+      findingIdeasBody(
+        { interests: ["gardening", "pottery", "tea"], gift_budget_max: 75 },
+        "Maya",
+        true
+      )
+    ).toBe(
+      "I’m looking for three ideas that fit Maya: gardening, pottery, and around $75. They’ll show up here as soon as they’re ready, and I’ll let you know."
+    );
+  });
+
+  it("skips entries that read as sentences and makes no promise without a push", () => {
+    expect(
+      findingIdeasBody(
+        {
+          interests: ["ambitious professional in healthcare", "anime"],
+          gift_budget_max: null,
+        },
+        "Maya",
+        false
+      )
+    ).toBe(
+      "I’m looking for three ideas that fit Maya: anime. They’ll show up here as soon as they’re ready."
+    );
+  });
+
+  it("says only who the ideas are for when nothing is stored", () => {
+    expect(findingIdeasBody(null, "", false)).toBe(
+      "I’m looking for three ideas that fit them. They’ll show up here as soon as they’re ready."
+    );
+  });
+});
+
+describe("pastIdeaGroups", () => {
+  const occasions = [
+    {
+      id: "bday",
+      date: "2027-09-02",
+      is_annual: true,
+      occasion_type: "Maya's Birthday",
+    },
+    {
+      id: "xmas",
+      date: "2025-12-25",
+      is_annual: false,
+      occasion_type: "Christmas",
+    },
+  ];
+  const past = (overrides: Partial<GiftSuggestion>) =>
+    idea({
+      active_in_occasion: false,
+      active_in_recipient: false,
+      ...overrides,
+    });
+
+  it("groups chosen and kept ideas by the occasion they were generated for, newest first", () => {
+    const groups = pastIdeaGroups(
+      [
+        past({
+          id: "kit",
+          title: "Seed-starting kit",
+          occasion_id: "xmas",
+          generated_at: "2025-12-05T00:00:00Z",
+          chosen: true,
+          price: 28,
+          price_verified_at: "2025-12-05T00:00:00Z",
+        }),
+        past({
+          id: "apron",
+          title: "Linen garden apron",
+          occasion_id: "bday",
+          generated_at: "2026-08-12T00:00:00Z",
+          kept: true,
+          price: 36,
+        }),
+        past({
+          id: "vase",
+          title: "Ceramic bud vase",
+          occasion_id: "bday",
+          generated_at: "2026-08-12T00:00:00Z",
+          chosen: true,
+          price: 42,
+          price_verified_at: "2026-08-12T00:00:00Z",
+        }),
+      ],
+      occasions,
+      "Maya"
+    );
+    expect(groups).toEqual([
+      {
+        key: "bday|2026-09",
+        heading: "Birthday · Sep 2026",
+        ideas: [
+          { id: "vase", label: "You chose", line: "Ceramic bud vase · $42" },
+          { id: "apron", label: "Kept in the mix", line: "Linen garden apron" },
+        ],
+      },
+      {
+        key: "xmas|2025-12",
+        heading: "Christmas · Dec 2025",
+        ideas: [
+          { id: "kit", label: "You chose", line: "Seed-starting kit · $28" },
+        ],
+      },
+    ]);
+  });
+
+  it("leaves out ideas still on the list and ideas neither chosen nor kept", () => {
+    expect(
+      pastIdeaGroups(
+        [
+          idea({ id: "a", occasion_id: "bday", chosen: true }),
+          past({ id: "b", occasion_id: "bday" }),
+        ],
+        occasions,
+        "Maya"
+      )
+    ).toEqual([]);
   });
 });

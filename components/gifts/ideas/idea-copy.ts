@@ -1,6 +1,7 @@
 import type { GiftFeedbackAction } from "../../../lib/api/gifts";
 import type { Occasion } from "../../../lib/api/occasions";
-import type { GiftSuggestion } from "../../../types/recipient";
+import type { GiftSuggestion, Recipient } from "../../../types/recipient";
+import { formatPrice } from "./idea-styles";
 import {
   formatOccasionType,
   formatOccasionTypeLower,
@@ -136,4 +137,134 @@ export function occasionPhrase(
     return `${recipientName ? possessive(recipientName) : "their"} ${formatOccasionTypeLower(type)}`;
   }
   return formatOccasionType(type);
+}
+
+/** Longer entries are sentences about the person, not things to list. */
+const DETAIL_MAX_LENGTH = 24;
+const DETAIL_MAX_INTERESTS = 2;
+
+/**
+ * What the finding-ideas card says is being looked for: "I'm looking for
+ * three ideas that fit Maya: gardening, pottery, and around $75." The avoid
+ * list is left out because it holds product titles, not preferences. The
+ * promise to say when they're ready is made only when a push will follow.
+ */
+export function findingIdeasBody(
+  recipient:
+    Pick<Recipient, "interests" | "gift_budget_max"> | null | undefined,
+  recipientName: string,
+  notifies: boolean
+): string {
+  const details = (recipient?.interests ?? [])
+    .map((interest) => interest.trim())
+    .filter((interest) => interest && interest.length <= DETAIL_MAX_LENGTH)
+    .slice(0, DETAIL_MAX_INTERESTS);
+  if (recipient?.gift_budget_max && recipient.gift_budget_max > 0) {
+    details.push(`around ${formatPrice(recipient.gift_budget_max)}`);
+  }
+  const list =
+    details.length > 2
+      ? `${details.slice(0, -1).join(", ")}, and ${details[details.length - 1]}`
+      : details.join(" and ");
+  const who = recipientName || "them";
+  const looking = list
+    ? `I’m looking for three ideas that fit ${who}: ${list}.`
+    : `I’m looking for three ideas that fit ${who}.`;
+  const ready = notifies
+    ? "They’ll show up here as soon as they’re ready, and I’ll let you know."
+    : "They’ll show up here as soon as they’re ready.";
+  return `${looking} ${ready}`;
+}
+
+export type PastIdea = {
+  id: string;
+  label: "You chose" | "Kept in the mix";
+  /** "Ceramic bud vase · $42"; the price only when a product page confirmed it. */
+  line: string;
+};
+
+export type PastIdeaGroup = {
+  key: string;
+  /** "Birthday · Sep 2026" */
+  heading: string;
+  ideas: PastIdea[];
+};
+
+/**
+ * The date of the occasion an idea was generated for. An annual occasion's row
+ * is re-dated every year, so its stored year says nothing about an older
+ * idea: the idea belongs to the first occurrence on or after its generation.
+ */
+function ideaOccasionDate(
+  suggestion: GiftSuggestion,
+  occasion: Pick<Occasion, "date" | "is_annual"> | undefined
+): string {
+  const generated = suggestion.generated_at.slice(0, 10);
+  if (!occasion?.date) return generated;
+  if (!occasion.is_annual) return occasion.date;
+  const monthDay = occasion.date.slice(-5);
+  const year = Number(generated.slice(0, 4));
+  return monthDay >= generated.slice(5)
+    ? `${year}-${monthDay}`
+    : `${year + 1}-${monthDay}`;
+}
+
+/**
+ * Past Gift Ideas: the chosen and kept ideas that no longer hold a slot on
+ * the Gift Ideas list, grouped by the occasion they were for, newest first.
+ */
+export function pastIdeaGroups(
+  suggestions: GiftSuggestion[],
+  occasions: Pick<Occasion, "id" | "date" | "is_annual" | "occasion_type">[],
+  recipientName: string
+): PastIdeaGroup[] {
+  const groups = new Map<
+    string,
+    { date: string; type: string; chosen: PastIdea[]; kept: PastIdea[] }
+  >();
+  for (const s of suggestions) {
+    if (!s.chosen && !s.kept) continue;
+    // Each occasion's list bands on its own scope, so that is the scope that
+    // decides whether one of its ideas is still current.
+    const current = s.occasion_id
+      ? s.active_in_occasion
+      : s.active_in_recipient;
+    if (current) continue;
+    const occasion = occasions.find((o) => o.id === s.occasion_id);
+    const date = ideaOccasionDate(s, occasion);
+    const key = `${s.occasion_id ?? ""}|${date.slice(0, 7)}`;
+    const group = groups.get(key) ?? {
+      date,
+      type: occasion
+        ? formatOccasionType(
+            stripRecipientName(occasion.occasion_type, recipientName)
+          )
+        : "",
+      chosen: [],
+      kept: [],
+    };
+    const line =
+      s.price && s.price_verified_at
+        ? `${s.title} · ${formatPrice(s.price)}`
+        : s.title;
+    if (s.chosen) {
+      group.chosen.push({ id: s.id, label: "You chose", line });
+    } else {
+      group.kept.push({ id: s.id, label: "Kept in the mix", line });
+    }
+    groups.set(key, group);
+  }
+  return [...groups.entries()]
+    .sort(([, a], [, b]) => b.date.localeCompare(a.date))
+    .map(([key, group]) => {
+      const date = parseISODateLocal(`${group.date.slice(0, 7)}-01`);
+      const month = date
+        ? date.toLocaleDateString("en-US", { month: "short", year: "numeric" })
+        : "";
+      return {
+        key,
+        heading: [group.type, month].filter(Boolean).join(" · "),
+        ideas: [...group.chosen, ...group.kept],
+      };
+    });
 }
