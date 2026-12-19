@@ -119,8 +119,8 @@ export function isFulfilledThisCycle(
   );
 }
 
-/** What Home can say about a moment's ideas. Null means nothing true to say:
- * the ideas haven't loaded, or none are coming (reminders off, undated). */
+/** What Home can say about a moment's ideas. Null means the ideas haven't
+ * loaded yet, so there is nothing true to say. */
 export type HomeIdeaStatus =
   | "chosen"
   | "ready"
@@ -153,8 +153,9 @@ export function homeIdeaStatus({
   if (ideas.count > 0) return "ready";
   // The user removed ideas and the replacements haven't landed: the last run
   // succeeded, so the list's verdict alone would read as nothing to say.
+  // Only a fresh gap counts. A stalled one can date from an earlier year's
+  // set and must not outrank what this year's run is doing.
   if (ideas.replacement === "pending") return "on_the_way";
-  if (ideas.replacement === "stalled") return "failed";
   switch (emptyState) {
     case "generating":
     case "scheduled":
@@ -164,7 +165,7 @@ export function homeIdeaStatus({
       return "failed";
     case "no_results":
       return "no_results";
-    // Nothing is coming: reminders are off, or the moment has no usable date.
+    // No run is due or in flight and none failed, e.g. reminders are off.
     default:
       return "none";
   }

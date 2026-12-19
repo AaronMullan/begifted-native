@@ -253,7 +253,16 @@ describe("homeIdeaStatus", () => {
         emptyState: "empty",
       });
     expect(status("pending")).toBe("on_the_way");
-    expect(status("stalled")).toBe("failed");
+  });
+
+  it("lets this year's run outrank a stalled gap from an older set", () => {
+    expect(
+      homeIdeaStatus({
+        occasion: occasion("a", 7),
+        ideas: { ...ready(0), replacement: "stalled" },
+        emptyState: "generating",
+      })
+    ).toBe("on_the_way");
   });
 
   it("says so when the ideas could not be read", () => {
