@@ -193,7 +193,8 @@ export type PastIdeaGroup = {
 /**
  * The date of the occasion an idea was generated for. An annual occasion's row
  * is re-dated every year, so its stored year says nothing about an older
- * idea: the idea belongs to the first occurrence on or after its generation.
+ * idea: the idea belongs to the occurrence nearest its generation. Nearest,
+ * not next, because a replacement can land just after the day itself.
  */
 function ideaOccasionDate(
   suggestion: GiftSuggestion,
@@ -204,34 +205,44 @@ function ideaOccasionDate(
   if (!occasion.is_annual) return occasion.date;
   const monthDay = occasion.date.slice(-5);
   const year = Number(generated.slice(0, 4));
-  return monthDay >= generated.slice(5)
-    ? `${year}-${monthDay}`
-    : `${year + 1}-${monthDay}`;
+  const generatedAt = Date.parse(generated);
+  return [year - 1, year, year + 1]
+    .map((y) => `${y}-${monthDay}`)
+    .sort(
+      (x, y) =>
+        Math.abs(Date.parse(x) - generatedAt) -
+        Math.abs(Date.parse(y) - generatedAt)
+    )[0];
 }
 
 /**
- * Past Gift Ideas: the chosen and kept ideas that no longer hold a slot on
- * the Gift Ideas list, grouped by the occasion they were for, newest first.
+ * Past Gift Ideas: the chosen and kept ideas from occasions that have gone
+ * by, or that newer ideas for the same occasion pushed off its list, grouped
+ * by the occasion they were for, newest first.
  */
 export function pastIdeaGroups(
   suggestions: GiftSuggestion[],
   occasions: Pick<Occasion, "id" | "date" | "is_annual" | "occasion_type">[],
-  recipientName: string
+  recipientName: string,
+  today: Date = new Date()
 ): PastIdeaGroup[] {
+  const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
   const groups = new Map<
     string,
     { date: string; type: string; chosen: PastIdea[]; kept: PastIdea[] }
   >();
   for (const s of suggestions) {
     if (!s.chosen && !s.kept) continue;
-    // Each occasion's list bands on its own scope, so that is the scope that
-    // decides whether one of its ideas is still current.
-    const current = s.occasion_id
-      ? s.active_in_occasion
-      : s.active_in_recipient;
-    if (current) continue;
     const occasion = occasions.find((o) => o.id === s.occasion_id);
     const date = ideaOccasionDate(s, occasion);
+    // An occasion keeps its last three ideas in its band until its next set
+    // arrives, up to a year on, so holding a slot is not enough to be current:
+    // the day must still be ahead as well.
+    const holdsSlot = s.occasion_id
+      ? s.active_in_occasion
+      : s.active_in_recipient;
+    const gone = !!occasion?.date && date < todayIso;
+    if (holdsSlot && !gone) continue;
     const key = `${s.occasion_id ?? ""}|${date.slice(0, 7)}`;
     const group = groups.get(key) ?? {
       date,

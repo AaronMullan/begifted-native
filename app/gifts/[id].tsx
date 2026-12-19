@@ -202,6 +202,21 @@ export default function GiftIdeasPage() {
   const hasPastIdeas =
     pastIdeaGroups(suggestions, occasions ?? [], name).length > 0;
 
+  // Other occasions' ideas stay reachable from a filtered list, whatever
+  // this occasion's own list is showing.
+  const viewAll = occasionFilter ? (
+    <Button
+      mode="text"
+      compact
+      onPress={() => setOccasionFilter(null)}
+      textColor={Colors.brand.gold}
+      style={styles.viewAll}
+      labelStyle={styles.viewAllLabel}
+    >
+      View all gifts ›
+    </Button>
+  ) : null;
+
   if (isLoading && suggestions.length === 0) {
     return (
       <View style={styles.centered}>
@@ -240,18 +255,7 @@ export default function GiftIdeasPage() {
           />
           {hasIdeas && suggestionsData ? (
             <View>
-              {occasionFilter && (
-                <Button
-                  mode="text"
-                  compact
-                  onPress={() => setOccasionFilter(null)}
-                  textColor={Colors.brand.gold}
-                  style={styles.viewAll}
-                  labelStyle={styles.viewAllLabel}
-                >
-                  View all gifts ›
-                </Button>
-              )}
+              {viewAll}
               <GiftIdeasList
                 recipientId={id}
                 data={suggestionsData}
@@ -264,17 +268,20 @@ export default function GiftIdeasPage() {
               />
             </View>
           ) : findingIdeas ? (
-            <FindingIdeasCard
-              recipientName={name}
-              body={findingIdeasBody(
-                recipient,
-                name,
-                // The daily pass pushes when its set lands; a run this screen
-                // asked for does only when the hook says so.
-                emptyState === "scheduled" || notifiesWhenReady
-              )}
-              onTellMore={from === "people" ? undefined : handleAboutPress}
-            />
+            <View>
+              {viewAll}
+              <FindingIdeasCard
+                recipientName={name}
+                body={findingIdeasBody(
+                  recipient,
+                  name,
+                  // The daily pass pushes when its set lands; a run this screen
+                  // asked for does only when the hook says so.
+                  emptyState === "scheduled" || notifiesWhenReady
+                )}
+                onTellMore={from === "people" ? undefined : handleAboutPress}
+              />
+            </View>
           ) : (
             <GiftSuggestionsList
               recipientId={id}

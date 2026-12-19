@@ -8,6 +8,7 @@ import { BOTTOM_NAV_HEIGHT } from "../../../lib/constants";
 import { useRecipient } from "../../../hooks/use-recipient";
 import { useGiftSuggestions } from "../../../hooks/use-gift-suggestions";
 import { useRecipientOccasions } from "../../../hooks/use-occasion-mutations";
+import { StateCopy } from "../../../lib/state-copy";
 import GradientBackground from "../../../components/GradientBackground";
 import { pastIdeaGroups } from "../../../components/gifts/ideas/idea-copy";
 
@@ -15,7 +16,7 @@ export default function PastGiftIdeasPage() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: recipient } = useRecipient(id);
-  const { data: suggestionsData, isLoading } = useGiftSuggestions(id);
+  const { data: suggestionsData, isLoading, isError } = useGiftSuggestions(id);
   const { data: occasions } = useRecipientOccasions(id);
   const name = recipient?.name?.trim().split(/\s+/)[0] ?? "";
   const groups = pastIdeaGroups(
@@ -73,7 +74,9 @@ export default function PastGiftIdeasPage() {
             <Text style={styles.footnote}>
               {groups.length > 0
                 ? "Past ideas stay here for reference."
-                : "Gifts you choose and ideas you keep in the mix stay here for reference."}
+                : isError && !suggestionsData
+                  ? StateCopy.loadFailed("past gift ideas")
+                  : "Gifts you choose and ideas you keep in the mix stay here for reference."}
             </Text>
           </>
         )}

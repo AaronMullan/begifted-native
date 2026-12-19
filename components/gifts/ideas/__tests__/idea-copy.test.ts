@@ -157,7 +157,8 @@ describe("pastIdeaGroups", () => {
         }),
       ],
       occasions,
-      "Maya"
+      "Maya",
+      new Date(2026, 11, 18)
     );
     expect(groups).toEqual([
       {
@@ -186,8 +187,36 @@ describe("pastIdeaGroups", () => {
           past({ id: "b", occasion_id: "bday" }),
         ],
         occasions,
-        "Maya"
+        "Maya",
+        new Date(2026, 7, 20)
       )
     ).toEqual([]);
+  });
+
+  it("lists a chosen idea once its occasion has gone by, though it still holds its slot", () => {
+    const groups = pastIdeaGroups(
+      [idea({ id: "a", occasion_id: "bday", chosen: true })],
+      occasions,
+      "Maya",
+      new Date(2026, 11, 18)
+    );
+    expect(groups.map((g) => g.heading)).toEqual(["Birthday · Sep 2026"]);
+  });
+
+  it("keeps a replacement that landed just after the day with that year's occasion", () => {
+    const groups = pastIdeaGroups(
+      [
+        past({
+          id: "late",
+          occasion_id: "bday",
+          generated_at: "2026-09-03T02:00:00Z",
+          kept: true,
+        }),
+      ],
+      occasions,
+      "Maya",
+      new Date(2026, 11, 18)
+    );
+    expect(groups.map((g) => g.key)).toEqual(["bday|2026-09"]);
   });
 });
