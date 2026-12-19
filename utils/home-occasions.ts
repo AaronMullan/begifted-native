@@ -17,14 +17,19 @@ const NEXT_UP_COUNT = 2;
  * Split upcoming occasions into the three Home page sections.
  * Assumes input is already sorted ascending by date. Undated occasions can't
  * be counted down to, so they stay off Home entirely (they remain editable on
- * the recipient profile).
+ * the recipient profile). The lead card and bars are for moments still
+ * waiting on a gift, so one with a gift chosen goes to the horizon however
+ * soon it is.
  */
 export function groupHomeOccasions(occasions: Occasion[]): HomeOccasionGroups {
   const dated = upcomingDatedOccasions(occasions);
+  const stackSize = HERO_COUNT + NEXT_UP_COUNT;
+  const open = dated.filter((o) => !isFulfilledThisCycle(o));
+  const stacked = new Set(open.slice(0, stackSize).map((o) => o.id));
   return {
-    hero: dated[0] ?? null,
-    nextUp: dated.slice(HERO_COUNT, HERO_COUNT + NEXT_UP_COUNT),
-    horizon: dated.slice(HERO_COUNT + NEXT_UP_COUNT),
+    hero: open[0] ?? null,
+    nextUp: open.slice(HERO_COUNT, stackSize),
+    horizon: dated.filter((o) => !stacked.has(o.id)),
   };
 }
 
@@ -45,6 +50,27 @@ export function daysUntil(isoDate: string): number {
   const target = new Date(y, m - 1, d);
   target.setHours(0, 0, 0, 0);
   return Math.round((target.getTime() - today.getTime()) / 86400000);
+}
+
+/** Midnight of the same calendar date one year earlier, in ms. */
+export function previousOccurrence(isoDate: string): number {
+  const date = new Date(`${isoDate}T00:00:00`);
+  date.setFullYear(date.getFullYear() - 1);
+  return date.getTime();
+}
+
+/** A gift was chosen for this year's date. An annual row keeps its
+ * fulfilled_at across years, so only a stamp after the previous occurrence of
+ * the date counts. */
+export function isFulfilledThisCycle(
+  occasion: Pick<DatedOccasion, "date" | "is_annual" | "fulfilled_at">
+): boolean {
+  if (!occasion.fulfilled_at) return false;
+  if (!occasion.is_annual) return true;
+  const fulfilled = Date.parse(occasion.fulfilled_at);
+  return (
+    Number.isFinite(fulfilled) && fulfilled > previousOccurrence(occasion.date)
+  );
 }
 
 /** Title-case an occasion_type for display. "birthday" → "Birthday" */

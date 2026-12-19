@@ -8,8 +8,8 @@ function isoInDays(days: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-function occasion(id: string, date: string | null): Occasion {
-  return { id, date, recipient_id: `r-${id}` } as Occasion;
+function occasion(id: string, date: string | null, extra = {}): Occasion {
+  return { id, date, recipient_id: `r-${id}`, ...extra } as Occasion;
 }
 
 describe("groupHomeOccasions", () => {
@@ -36,6 +36,46 @@ describe("groupHomeOccasions", () => {
     ]);
     expect(groups.hero?.id).toBe("next");
     expect(groups.nextUp).toEqual([]);
+  });
+});
+
+describe("groupHomeOccasions with a gift chosen", () => {
+  const chosen = { is_annual: true, fulfilled_at: new Date().toISOString() };
+
+  it("keeps a chosen moment out of the lead card and bars", () => {
+    const groups = groupHomeOccasions([
+      occasion("a", isoInDays(8), chosen),
+      occasion("b", isoInDays(8)),
+      occasion("c", isoInDays(9), chosen),
+      occasion("d", isoInDays(20)),
+      occasion("e", isoInDays(30)),
+      occasion("f", isoInDays(40)),
+    ]);
+    expect(groups.hero?.id).toBe("b");
+    expect(groups.nextUp.map((o) => o.id)).toEqual(["d", "e"]);
+    expect(groups.horizon.map((o) => o.id)).toEqual(["a", "c", "f"]);
+  });
+
+  it("stacks an annual moment whose gift was chosen for an earlier year", () => {
+    const lastYear = new Date();
+    lastYear.setFullYear(lastYear.getFullYear() - 1);
+    const groups = groupHomeOccasions([
+      occasion("a", isoInDays(8), {
+        is_annual: true,
+        fulfilled_at: lastYear.toISOString(),
+      }),
+    ]);
+    expect(groups.hero?.id).toBe("a");
+  });
+
+  it("leaves the stack empty when every moment has a gift chosen", () => {
+    const groups = groupHomeOccasions([
+      occasion("a", isoInDays(8), chosen),
+      occasion("b", isoInDays(9), chosen),
+    ]);
+    expect(groups.hero).toBeNull();
+    expect(groups.nextUp).toEqual([]);
+    expect(groups.horizon.map((o) => o.id)).toEqual(["a", "b"]);
   });
 });
 

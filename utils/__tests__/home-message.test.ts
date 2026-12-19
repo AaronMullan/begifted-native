@@ -1,10 +1,10 @@
 import {
   homeIdeaStatus,
   ideasForOccasion,
-  isFulfilledThisCycle,
   pickHomeMessage,
 } from "../home-message";
 import type { OccasionIdeas } from "../home-message";
+import { groupHomeOccasions, isFulfilledThisCycle } from "../home-occasions";
 import type { DatedOccasion } from "../home-occasions";
 import type { GiftSuggestion } from "../../types/recipient";
 
@@ -151,6 +151,31 @@ describe("pickHomeMessage", () => {
         dismissed,
       })?.occasion.id
     ).toBe("o1");
+  });
+
+  it("never names a moment shown in the lead card or bars", () => {
+    const upcoming = [
+      occasion("o1", 4),
+      occasion("o2", 5),
+      occasion("o3", 6),
+      occasion("o4", 20),
+    ];
+    const { horizon } = groupHomeOccasions(upcoming);
+    const everyOneReady = new Map(upcoming.map((o) => [o.id, ready(3)]));
+    expect(
+      pickHomeMessage({
+        occasions: horizon,
+        ideasByOccasion: everyOneReady,
+        dismissed: new Set(),
+      })?.occasion.id
+    ).toBe("o4");
+    expect(
+      pickHomeMessage({
+        occasions: groupHomeOccasions(upcoming.slice(0, 3)).horizon,
+        ideasByOccasion: everyOneReady,
+        dismissed: new Set(),
+      })
+    ).toBeNull();
   });
 
   it("skips an occasion whose gift was chosen this year", () => {
