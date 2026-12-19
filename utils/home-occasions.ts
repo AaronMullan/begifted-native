@@ -1,4 +1,5 @@
 import type { Occasion } from "../lib/api";
+import { lookupOccasionDate } from "./occasion-dates";
 
 /** An occasion guaranteed to carry a real date — the only kind Home features. */
 export type DatedOccasion = Occasion & { date: string };
@@ -55,9 +56,15 @@ export function formatOccasionType(occasionType: string): string {
     .join(" ");
 }
 
-/** Lowercase form for sentence-style copy: "Jimbob's birthday is coming up." */
+/**
+ * Mid-sentence form: "Jimbob's birthday is coming up", "Michelle's Christmas
+ * is almost here". A calendar holiday is a proper noun and keeps its capitals;
+ * personal occasions (birthday, anniversary, graduation) go lowercase.
+ */
 export function formatOccasionTypeLower(occasionType: string): string {
-  return occasionType.replace(/_/g, " ").toLowerCase();
+  return lookupOccasionDate(occasionType) !== null
+    ? formatOccasionType(occasionType)
+    : occasionType.replace(/_/g, " ").toLowerCase();
 }
 
 /** Possessive form of a name. Tom → Tom's, James → James'. */

@@ -1,5 +1,5 @@
 import type { Occasion } from "../../lib/api";
-import { groupHomeOccasions } from "../home-occasions";
+import { formatOccasionTypeLower, groupHomeOccasions } from "../home-occasions";
 
 function isoInDays(days: number): string {
   const d = new Date();
@@ -36,5 +36,19 @@ describe("groupHomeOccasions", () => {
     ]);
     expect(groups.hero?.id).toBe("next");
     expect(groups.nextUp).toEqual([]);
+  });
+});
+
+describe("formatOccasionTypeLower", () => {
+  it("keeps a calendar holiday's capitals", () => {
+    expect(formatOccasionTypeLower("christmas")).toBe("Christmas");
+    expect(formatOccasionTypeLower("mothers_day")).toBe("Mothers Day");
+  });
+
+  it("lowercases personal occasions", () => {
+    expect(formatOccasionTypeLower("Birthday")).toBe("birthday");
+    expect(formatOccasionTypeLower("high_school_graduation")).toBe(
+      "high school graduation"
+    );
   });
 });

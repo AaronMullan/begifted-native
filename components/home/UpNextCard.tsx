@@ -169,6 +169,7 @@ function orderByDate(occasionDate: string): string {
   return formatOccasionDate(date, { month: "short" });
 }
 
+const TITLE_OVERHANG = 6;
 const THUMB = 52;
 /** Each fanned thumbnail sits this far right of the one before it. */
 const THUMB_STEP = 22;
@@ -196,9 +197,15 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
+  // The 31pt serif sits in a 29pt line box, and iOS clips glyphs at the Text's
+  // own bounds. Padding widens the bounds for the first line's ascenders and
+  // the last line's descenders; the matching negative margin keeps the line
+  // pitch and the gap to the subtitle as designed.
   title: {
     ...Typography.leadTitle,
     color: Colors.white,
+    paddingVertical: TITLE_OVERHANG,
+    marginVertical: -TITLE_OVERHANG,
   },
   subtitle: {
     ...Typography.leadSubtitle,

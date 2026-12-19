@@ -1,11 +1,8 @@
 import { View, StyleSheet, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { MaterialIcons } from "@expo/vector-icons";
 import { Link, usePathname } from "expo-router";
 import { useAuth } from "../hooks/use-auth";
 import { useProfile } from "../hooks/use-profile";
-import { Colors } from "../lib/colors";
-import { openBugReport } from "../lib/feedback";
 import { interceptLeave } from "../lib/leave-guard";
 import Avatar, { deriveUserInitials } from "./Avatar";
 import BrandMark from "./BrandMark";
@@ -59,14 +56,6 @@ export default function Header({ colorful: _colorful = false }: HeaderProps) {
           </Pressable>
         </Link>
         <View style={styles.rightSection}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Report a bug"
-            style={styles.bugButton}
-            onPress={() => openBugReport("header")}
-          >
-            <MaterialIcons name="bug-report" size={24} color={Colors.black} />
-          </Pressable>
           <Link
             href="/settings"
             asChild
@@ -120,15 +109,6 @@ const styles = StyleSheet.create({
   rightSection: {
     flexDirection: "row",
     alignItems: "center",
-  },
-  // 44x44 transparent hit area meets Apple's HIG minimum without resizing the
-  // 24pt icon. hitSlop can't be used here: RN clips a touch area to the parent
-  // row, which is only as tall as the icon, so the target must own real size.
-  bugButton: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
   },
   avatarButton: {
     marginLeft: 12,
