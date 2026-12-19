@@ -1,6 +1,10 @@
 import type { GiftSuggestion } from "../types/recipient";
 import type { DatedOccasion } from "./home-occasions";
-import { daysUntil } from "./home-occasions";
+import {
+  daysUntil,
+  isFulfilledThisCycle,
+  previousOccurrence,
+} from "./home-occasions";
 import { approximateBirthdayLabel } from "./birthday";
 import { formatOccasionDate } from "./occasion-dates";
 import type { GiftIdeasEmptyState } from "../components/gifts/gift-ideas-state";
@@ -98,27 +102,6 @@ export function ideasForOccasion(
   };
 }
 
-/** Midnight of the same calendar date one year earlier, in ms. */
-function previousOccurrence(isoDate: string): number {
-  const date = new Date(`${isoDate}T00:00:00`);
-  date.setFullYear(date.getFullYear() - 1);
-  return date.getTime();
-}
-
-/** A gift was chosen for this year's date. An annual row keeps its
- * fulfilled_at across years, so only a stamp after the previous occurrence of
- * the date counts. */
-export function isFulfilledThisCycle(
-  occasion: Pick<DatedOccasion, "date" | "is_annual" | "fulfilled_at">
-): boolean {
-  if (!occasion.fulfilled_at) return false;
-  if (!occasion.is_annual) return true;
-  const fulfilled = Date.parse(occasion.fulfilled_at);
-  return (
-    Number.isFinite(fulfilled) && fulfilled > previousOccurrence(occasion.date)
-  );
-}
-
 /** What Home can say about a moment's ideas. Null means the ideas haven't
  * loaded yet, so there is nothing true to say. */
 export type HomeIdeaStatus =
@@ -172,16 +155,17 @@ export function homeIdeaStatus({
 }
 
 /**
- * The one message Home shows below Up Next: the earliest occasion, after the
- * lead card's, with ideas ready and no gift chosen yet, unless the user has
- * already opened that exact update. Null keeps Home quiet.
+ * The one message Home shows below Up Next: the earliest occasion past the
+ * stack with ideas ready and no gift chosen yet, unless the user has already
+ * opened that exact update. Null keeps Home quiet.
  */
 export function pickHomeMessage({
   occasions,
   ideasByOccasion,
   dismissed,
 }: {
-  /** Upcoming occasions in date order, not including the lead card's. */
+  /** Upcoming occasions in date order, the stack's left out: a stacked
+   * moment's card already says this and opens the same screen. */
   occasions: DatedOccasion[];
   ideasByOccasion: Map<string, OccasionIdeas>;
   dismissed: ReadonlySet<string>;

@@ -8,7 +8,10 @@ import { navClearance } from "../../components/nav/nav-geometry";
 import { useAuth } from "../../hooks/use-auth";
 import { useRecipients } from "../../hooks/use-recipients";
 import { useOccasions } from "../../hooks/use-occasions";
-import { groupHomeOccasions } from "../../utils/home-occasions";
+import {
+  groupHomeOccasions,
+  isFulfilledThisCycle,
+} from "../../utils/home-occasions";
 import MomentStack from "../../components/home/MomentStack";
 import SeeAllRow from "../../components/home/SeeAllRow";
 import HomeMessageCard from "../../components/home/HomeMessageCard";
@@ -55,36 +58,42 @@ export default function Dashboard() {
 
   const { data: preferences } = useUserPreferences();
   const { dismissed, dismiss } = useHomeMessageDismissals();
-  // Ideas exist only inside the generation lead window, so the nearest few
-  // moments cover every message Home could show; this bounds the per-person
-  // suggestion fetches.
-  const ideas = useHomeIdeas(
-    groups.hero
-      ? [groups.hero, ...groups.nextUp, ...groups.horizon].slice(
-          0,
-          IDEAS_LOOKAHEAD
-        )
-      : []
-  );
   // The stack is the lead moment and the next ones in date order; whichever
   // was tapped open shows as the card, the soonest until one is.
   const [openId, setOpenId] = useState<string | null>(null);
   const stack = groups.hero ? [groups.hero, ...groups.nextUp] : [];
+  // Ideas exist only inside the generation lead window, so the nearest few
+  // moments cover every message Home could show; this bounds the per-person
+  // suggestion fetches.
+  // A moment with a gift chosen shows no ideas on Home, so it takes no place
+  // in the lookahead.
+  const ideas = useHomeIdeas(
+    [...stack, ...groups.horizon.filter((o) => !isFulfilledThisCycle(o))].slice(
+      0,
+      IDEAS_LOOKAHEAD
+    )
+  );
   // A moment that left the stack (removed, passed, pushed out by a sooner one)
   // must not reopen on its own if it comes back.
   if (openId && !stack.some((o) => o.id === openId)) setOpenId(null);
   const openMoment = stack.find((o) => o.id === openId) ?? stack[0] ?? null;
-  // Four or more moments: everything past the stack is one tap away in
-  // Coming up. The count is moments, not people.
+  // Whatever the stack leaves out is one tap away in Coming up, which is
+  // also the one place a chosen gift is stated. The count is moments, not
+  // people.
   const lastStacked = stack[stack.length - 1];
   const seeAll =
-    lastStacked && groups.horizon.length > 0
+    groups.horizon.length > 0
       ? {
           total: stack.length + groups.horizon.length,
-          monthName: monthName(lastStacked.date),
-          moreThisMonth: groups.horizon.filter(
-            (o) => o.date.slice(0, 7) === lastStacked.date.slice(0, 7)
-          ).length,
+          monthName: lastStacked ? monthName(lastStacked.date) : "",
+          // The horizon also holds chosen moments that fall before the stack.
+          moreThisMonth: lastStacked
+            ? groups.horizon.filter(
+                (o) =>
+                  o.date >= lastStacked.date &&
+                  o.date.slice(0, 7) === lastStacked.date.slice(0, 7)
+              ).length
+            : 0,
         }
       : null;
   // With no idea to show, the card reports the Gift Ideas list's own verdict
@@ -103,18 +112,13 @@ export default function Dashboard() {
         }),
       })
     : null;
-  const message =
-    groups.hero && dismissed
-      ? pickHomeMessage({
-          // Every moment but the one open as the card, in date order.
-          occasions: [
-            ...stack.filter((o) => o.id !== openMoment?.id),
-            ...groups.horizon,
-          ],
-          ideasByOccasion: ideas,
-          dismissed,
-        })
-      : null;
+  const message = dismissed
+    ? pickHomeMessage({
+        occasions: groups.horizon,
+        ideasByOccasion: ideas,
+        dismissed,
+      })
+    : null;
 
   if (authLoading) {
     return (
@@ -236,6 +240,7 @@ export default function Dashboard() {
             </>
           )}
           {!groups.hero &&
+            groups.horizon.length === 0 &&
             // Same raw-value test as the people check above: a failed fetch
             // with nothing cached must not read as an empty calendar.
             (occasionsFailed && occasionsData === undefined ? (
