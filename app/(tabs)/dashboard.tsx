@@ -77,17 +77,23 @@ export default function Dashboard() {
   // must not reopen on its own if it comes back.
   if (openId && !stack.some((o) => o.id === openId)) setOpenId(null);
   const openMoment = stack.find((o) => o.id === openId) ?? stack[0] ?? null;
-  // Four or more moments: everything past the stack is one tap away in
-  // Coming up. The count is moments, not people.
+  // Whatever the stack leaves out is one tap away in Coming up, which is
+  // also the one place a chosen gift is stated. The count is moments, not
+  // people.
   const lastStacked = stack[stack.length - 1];
   const seeAll =
-    lastStacked && groups.horizon.length > 0
+    groups.horizon.length > 0
       ? {
           total: stack.length + groups.horizon.length,
-          monthName: monthName(lastStacked.date),
-          moreThisMonth: groups.horizon.filter(
-            (o) => o.date.slice(0, 7) === lastStacked.date.slice(0, 7)
-          ).length,
+          monthName: lastStacked ? monthName(lastStacked.date) : "",
+          // The horizon also holds chosen moments that fall before the stack.
+          moreThisMonth: lastStacked
+            ? groups.horizon.filter(
+                (o) =>
+                  o.date >= lastStacked.date &&
+                  o.date.slice(0, 7) === lastStacked.date.slice(0, 7)
+              ).length
+            : 0,
         }
       : null;
   // With no idea to show, the card reports the Gift Ideas list's own verdict
