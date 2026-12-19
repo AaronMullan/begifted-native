@@ -4,6 +4,8 @@ import { daysUntil } from "./home-occasions";
 import { approximateBirthdayLabel } from "./birthday";
 import { formatOccasionDate } from "./occasion-dates";
 import type { GiftIdeasEmptyState } from "../components/gifts/gift-ideas-state";
+import { partitionSuggestions } from "../components/gifts/partition";
+import type { ScopeGap } from "../lib/api/gifts";
 
 /** An occasion's current set of gift ideas, as Home shows it. */
 export type OccasionIdeas = {
@@ -15,6 +17,11 @@ export type OccasionIdeas = {
   /** generated_at of the oldest idea in the set. A backfill that replaces
    * one removed idea keeps it; a refreshed set changes it. */
   oldestAt: string | null;
+  /** Removed ideas whose replacements are still being found, or have stopped
+   * coming. Absent when no slot stands empty. */
+  replacement?: "pending" | "stalled";
+  /** The person's ideas could not be read, so the counts above say nothing. */
+  loadFailed?: boolean;
 };
 
 export type HomeMessage = {
@@ -58,8 +65,15 @@ export const URGENT_DAYS = 7;
  */
 export function ideasForOccasion(
   suggestions: GiftSuggestion[],
-  occasion: Pick<DatedOccasion, "id" | "date" | "is_annual">
+  occasion: Pick<DatedOccasion, "id" | "date" | "is_annual">,
+  /** The occasion's entry from `GiftSuggestionsData.scopes`. */
+  gap?: ScopeGap
 ): OccasionIdeas {
+  const { pendingSlots, pendingStalled } = partitionSuggestions(
+    suggestions,
+    occasion.id,
+    gap
+  );
   const cycleStart = occasion.is_annual
     ? previousOccurrence(occasion.date)
     : null;
@@ -79,6 +93,8 @@ export function ideasForOccasion(
       .slice(0, 3),
     newestAt: active[0]?.generated_at ?? null,
     oldestAt: active[active.length - 1]?.generated_at ?? null,
+    replacement:
+      pendingSlots > 0 ? (pendingStalled ? "stalled" : "pending") : undefined,
   };
 }
 
@@ -106,7 +122,14 @@ export function isFulfilledThisCycle(
 /** What Home can say about a moment's ideas. Null means nothing true to say:
  * the ideas haven't loaded, or none are coming (reminders off, undated). */
 export type HomeIdeaStatus =
-  "chosen" | "ready" | "on_the_way" | "failed" | "no_results" | null;
+  | "chosen"
+  | "ready"
+  | "on_the_way"
+  | "failed"
+  | "no_results"
+  | "none"
+  | "load_failed"
+  | null;
 
 /**
  * The one idea state a moment shows on Home. A chosen gift outranks the
@@ -126,7 +149,12 @@ export function homeIdeaStatus({
   if (isFulfilledThisCycle(occasion)) return "chosen";
   // Until the ideas load, an empty-list verdict could be wrong.
   if (ideas === undefined) return null;
+  if (ideas.loadFailed) return "load_failed";
   if (ideas.count > 0) return "ready";
+  // The user removed ideas and the replacements haven't landed: the last run
+  // succeeded, so the list's verdict alone would read as nothing to say.
+  if (ideas.replacement === "pending") return "on_the_way";
+  if (ideas.replacement === "stalled") return "failed";
   switch (emptyState) {
     case "generating":
     case "scheduled":
@@ -136,8 +164,9 @@ export function homeIdeaStatus({
       return "failed";
     case "no_results":
       return "no_results";
+    // Nothing is coming: reminders are off, or the moment has no usable date.
     default:
-      return null;
+      return "none";
   }
 }
 

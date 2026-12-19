@@ -212,6 +212,10 @@ function statusCopy(
         title: "No ideas this time",
         detail: "None met our standard",
       };
+    case "none":
+      return { title: "No ideas yet", detail: null };
+    case "load_failed":
+      return { title: "Ideas didn't load", detail: null };
     default:
       return null;
   }

@@ -47,7 +47,11 @@ const ComingUpRow: React.FC<ComingUpRowProps> = ({
             ? "ideas didn't arrive"
             : ideaStatus === "no_results"
               ? "no ideas this time"
-              : null;
+              : ideaStatus === "none"
+                ? "no ideas yet"
+                : ideaStatus === "load_failed"
+                  ? "ideas didn't load"
+                  : null;
   const status = ideasPart ? `${occasionType} · ${ideasPart}` : occasionType;
 
   return (
