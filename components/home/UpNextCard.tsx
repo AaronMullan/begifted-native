@@ -134,8 +134,8 @@ const UpNextCard: React.FC<UpNextCardProps> = ({
   );
 };
 
-/** The status row's two lines. The card opens Gift Ideas, which holds the
- * retry for a failed run, so the row only has to say what happened. */
+/** The status row's two lines. A failed run gets no "try again" line: Gift
+ * Ideas offers a retry only when its own list is empty, which Home can't see. */
 function statusCopy(
   ideaStatus: HomeIdeaStatus,
   readyCount: number,
@@ -152,7 +152,7 @@ function statusCopy(
     case "on_the_way":
       return { title: "Ideas on the way", detail: null };
     case "failed":
-      return { title: "Ideas didn't arrive", detail: "Open to try again" };
+      return { title: "Ideas didn't arrive", detail: null };
     case "no_results":
       return {
         title: "No ideas this time",
