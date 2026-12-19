@@ -43,6 +43,10 @@ describe("formatOccasionTypeLower", () => {
   it("keeps a calendar holiday's capitals", () => {
     expect(formatOccasionTypeLower("christmas")).toBe("Christmas");
     expect(formatOccasionTypeLower("mothers_day")).toBe("Mothers Day");
+    expect(formatOccasionTypeLower("grandparents_day")).toBe(
+      "Grandparents Day"
+    );
+    expect(formatOccasionTypeLower("Christmas Eve")).toBe("Christmas Eve");
   });
 
   it("lowercases personal occasions", () => {

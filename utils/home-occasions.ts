@@ -58,13 +58,26 @@ export function formatOccasionType(occasionType: string): string {
 
 /**
  * Mid-sentence form: "Jimbob's birthday is coming up", "Michelle's Christmas
- * is almost here". A calendar holiday is a proper noun and keeps its capitals;
- * personal occasions (birthday, anniversary, graduation) go lowercase.
+ * is almost here". A holiday is a proper noun and keeps its capitals; personal
+ * occasions (birthday, anniversary, graduation) go lowercase.
  */
 export function formatOccasionTypeLower(occasionType: string): string {
-  return lookupOccasionDate(occasionType) !== null
+  return isHolidayName(occasionType)
     ? formatOccasionType(occasionType)
     : occasionType.replace(/_/g, " ").toLowerCase();
+}
+
+/** A holiday the calendar can date, its eve, or any named "... Day" the
+ * calendar can't (Grandparents Day). */
+function isHolidayName(occasionType: string): boolean {
+  const words = occasionType
+    .trim()
+    .toLowerCase()
+    .split(/[\s_]+/);
+  const last = words[words.length - 1];
+  if (last === "day") return true;
+  const base = last === "eve" ? words.slice(0, -1).join("_") : occasionType;
+  return base !== "" && lookupOccasionDate(base) !== null;
 }
 
 /** Possessive form of a name. Tom → Tom's, James → James'. */

@@ -1,4 +1,10 @@
-import { Image, Pressable, StyleSheet, View } from "react-native";
+import {
+  Image,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { Text } from "react-native-paper";
 import { useRouter } from "expo-router";
 import { Colors } from "../../lib/colors";
@@ -42,6 +48,9 @@ const UpNextCard: React.FC<UpNextCardProps> = ({
   ideaStatus,
 }) => {
   const router = useRouter();
+  // Type scales with the OS text size and padding doesn't, so the room the
+  // title's glyphs need past its line box has to scale with it.
+  const titleOverhang = TITLE_OVERHANG * useWindowDimensions().fontScale;
   const recipientName = occasion.recipient?.name ?? "Someone";
   const name = firstName(recipientName);
   const occasionType = formatOccasionType(
@@ -92,7 +101,15 @@ const UpNextCard: React.FC<UpNextCardProps> = ({
           photoUrl={occasion.recipient?.photo_url}
         />
         <View style={styles.personText}>
-          <Text style={styles.title}>
+          <Text
+            style={[
+              styles.title,
+              {
+                paddingVertical: titleOverhang,
+                marginVertical: -titleOverhang,
+              },
+            ]}
+          >
             {possessive(name)} {occasionType}
           </Text>
           <Text style={styles.subtitle}>
@@ -169,6 +186,10 @@ function orderByDate(occasionDate: string): string {
   return formatOccasionDate(date, { month: "short" });
 }
 
+/** The 31pt serif title sits in a 29pt line box, and iOS clips glyphs at the
+ * Text's own bounds. This much padding widens the bounds for the first line's
+ * ascenders and the last line's descenders; a matching negative margin keeps
+ * the line pitch and the gap to the subtitle as designed. */
 const TITLE_OVERHANG = 6;
 const THUMB = 52;
 /** Each fanned thumbnail sits this far right of the one before it. */
@@ -197,15 +218,9 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
-  // The 31pt serif sits in a 29pt line box, and iOS clips glyphs at the Text's
-  // own bounds. Padding widens the bounds for the first line's ascenders and
-  // the last line's descenders; the matching negative margin keeps the line
-  // pitch and the gap to the subtitle as designed.
   title: {
     ...Typography.leadTitle,
     color: Colors.white,
-    paddingVertical: TITLE_OVERHANG,
-    marginVertical: -TITLE_OVERHANG,
   },
   subtitle: {
     ...Typography.leadSubtitle,
