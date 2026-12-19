@@ -2,6 +2,7 @@ import type { GiftSuggestion } from "../types/recipient";
 import type { DatedOccasion } from "./home-occasions";
 import { daysUntil } from "./home-occasions";
 import { approximateBirthdayLabel } from "./birthday";
+import type { GiftIdeasEmptyState } from "../components/gifts/gift-ideas-state";
 
 /** An occasion's current set of gift ideas, as Home shows it. */
 export type OccasionIdeas = {
@@ -80,6 +81,44 @@ export function isFulfilledThisCycle(
   return (
     Number.isFinite(fulfilled) && fulfilled > previousOccurrence(occasion.date)
   );
+}
+
+/** What Home can say about a moment's ideas. Null means nothing true to say:
+ * the ideas haven't loaded, or none are coming (reminders off, undated). */
+export type HomeIdeaStatus =
+  "chosen" | "ready" | "on_the_way" | "failed" | "no_results" | null;
+
+/**
+ * The one idea state a moment shows on Home. A chosen gift outranks the
+ * rest: the cron stops generating for it, so any ideas left are history.
+ */
+export function homeIdeaStatus({
+  occasion,
+  ideas,
+  emptyState,
+}: {
+  occasion: Pick<DatedOccasion, "date" | "is_annual" | "fulfilled_at">;
+  /** Undefined until the person's ideas have loaded. */
+  ideas: OccasionIdeas | undefined;
+  /** The Gift Ideas list's verdict for this occasion with no idea visible. */
+  emptyState: GiftIdeasEmptyState;
+}): HomeIdeaStatus {
+  if (isFulfilledThisCycle(occasion)) return "chosen";
+  // Until the ideas load, an empty-list verdict could be wrong.
+  if (ideas === undefined) return null;
+  if (ideas.count > 0) return "ready";
+  switch (emptyState) {
+    case "generating":
+    case "scheduled":
+    case "not_due":
+      return "on_the_way";
+    case "failed":
+      return "failed";
+    case "no_results":
+      return "no_results";
+    default:
+      return null;
+  }
 }
 
 /**

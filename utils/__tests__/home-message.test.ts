@@ -1,4 +1,5 @@
 import {
+  homeIdeaStatus,
   ideasForOccasion,
   isFulfilledThisCycle,
   pickHomeMessage,
@@ -199,5 +200,58 @@ describe("pickHomeMessage", () => {
         dismissed: new Set([opened.key]),
       })
     ).toBeNull();
+  });
+});
+
+describe("homeIdeaStatus", () => {
+  it("reports a chosen gift before the ideas load, and over ready ideas", () => {
+    const chosen = occasion("a", 7, { fulfilled_at: daysAgo(4) });
+    expect(
+      homeIdeaStatus({
+        occasion: chosen,
+        ideas: undefined,
+        emptyState: "empty",
+      })
+    ).toBe("chosen");
+    expect(
+      homeIdeaStatus({ occasion: chosen, ideas: ready(3), emptyState: "empty" })
+    ).toBe("chosen");
+  });
+
+  it("says nothing until the ideas have loaded", () => {
+    expect(
+      homeIdeaStatus({
+        occasion: occasion("a", 7),
+        ideas: undefined,
+        emptyState: "scheduled",
+      })
+    ).toBeNull();
+  });
+
+  it("maps an empty set to the Gift Ideas list's verdict", () => {
+    const status = (
+      emptyState: Parameters<typeof homeIdeaStatus>[0]["emptyState"]
+    ) =>
+      homeIdeaStatus({
+        occasion: occasion("a", 7),
+        ideas: ready(0),
+        emptyState,
+      });
+    expect(status("generating")).toBe("on_the_way");
+    expect(status("scheduled")).toBe("on_the_way");
+    expect(status("not_due")).toBe("on_the_way");
+    expect(status("failed")).toBe("failed");
+    expect(status("no_results")).toBe("no_results");
+    expect(status("empty")).toBeNull();
+  });
+
+  it("reports ready ideas whatever the last run said", () => {
+    expect(
+      homeIdeaStatus({
+        occasion: occasion("a", 7),
+        ideas: ready(2),
+        emptyState: "failed",
+      })
+    ).toBe("ready");
   });
 });
