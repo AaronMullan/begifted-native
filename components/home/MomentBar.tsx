@@ -3,7 +3,6 @@ import { Text } from "react-native-paper";
 import { Colors } from "../../lib/colors";
 import { Typography } from "../../lib/typography";
 import { firstName } from "../../lib/format-name";
-import { recipientMarkerColor } from "../../lib/recipient-color";
 import { formatOccasionDate } from "../../utils/occasion-dates";
 import type { DatedOccasion } from "../../utils/home-occasions";
 import {
@@ -19,6 +18,8 @@ import {
 
 type MomentBarProps = {
   occasion: DatedOccasion;
+  /** This moment's color in the stack; it keeps it when it opens as the card. */
+  color: string;
   /** Grows this moment into the lead card where it sits. */
   onPress: () => void;
   /** Falls on the lead card's day: shown in the card's color, "also Dec 25". */
@@ -30,12 +31,12 @@ type MomentBarProps = {
 const SAME_DAY_BAR = "#3E5F69";
 
 /**
- * One of the next moments below the lead card (Figma "bar · Jimbob's
- * Birthday", 7148:11049), in the person's calendar marker color so it matches
- * their dots on Moments.
+ * One of the moments around the lead card (Figma "bar · Jimbob's Birthday",
+ * 7148:11049).
  */
 const MomentBar: React.FC<MomentBarProps> = ({
   occasion,
+  color,
   onPress,
   sameDay = false,
 }) => {
@@ -71,9 +72,7 @@ const MomentBar: React.FC<MomentBarProps> = ({
       style={({ pressed }) => [
         styles.bar,
         {
-          backgroundColor: markedSameDay
-            ? SAME_DAY_BAR
-            : recipientMarkerColor(occasion.recipient_id),
+          backgroundColor: markedSameDay ? SAME_DAY_BAR : color,
         },
         pressed && styles.barPressed,
       ]}

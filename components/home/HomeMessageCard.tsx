@@ -1,4 +1,4 @@
-import { Image, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
 import { useRouter } from "expo-router";
 import { Colors } from "../../lib/colors";
@@ -11,6 +11,7 @@ import {
   stripRecipientName,
 } from "../../utils/home-occasions";
 import type { HomeMessage } from "../../utils/home-message";
+import { suggestedOrderBy } from "../../utils/home-message";
 
 type HomeMessageCardProps = {
   message: HomeMessage;
@@ -19,8 +20,9 @@ type HomeMessageCardProps = {
 };
 
 /**
- * The single message below Up Next (Figma "Dynamic message · large",
- * 7148:15205): a colored bar, a label, a serif line and one gold action.
+ * The single message below Up Next (Figma "dynamic content · large" in
+ * "6.1 · A real update", 7148:14301): a colored bar, a serif line that opens
+ * the ideas, and one quiet supporting line.
  */
 const HomeMessageCard: React.FC<HomeMessageCardProps> = ({
   message,
@@ -31,29 +33,28 @@ const HomeMessageCard: React.FC<HomeMessageCardProps> = ({
   const recipientName = occasion.recipient?.name ?? "Someone";
   const name = firstName(recipientName);
   const days = daysUntil(occasion.date);
-  const when =
-    days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`;
   const ideaWord = ideas.count === 1 ? "idea" : "ideas";
+  const orderBy = suggestedOrderBy(occasion);
 
   const copy =
     kind === "occasion"
       ? {
-          label: `${name} · ${when}`,
           title:
             days === 0
               ? `${possessive(name)} ${occasionLower(occasion.occasion_type, recipientName)} is today`
               : `${possessive(name)} ${occasionLower(occasion.occasion_type, recipientName)} is almost here`,
-          action:
+          support:
             ideas.count === 1
-              ? "There's still time to look at the idea ›"
-              : `Still time to choose from the top ${ideas.count} ideas ›`,
+              ? "There's still time to look at the idea"
+              : `Still time to choose from the top ${ideas.count} ideas`,
           barColor: Colors.brand.rose,
         }
       : {
-          label: `For ${name} · ${when}`,
           title: `${ideas.count} ${ideaWord} for ${name} ${ideas.count === 1 ? "is" : "are"} ready`,
-          action: "See the gift ideas ›",
-          barColor: Colors.brand.mediumTeal,
+          // An ideas message is always further out than the order-by window,
+          // so the fallback is only a guard.
+          support: orderBy ? `Aim to order by ${orderBy}` : `In ${days} days`,
+          barColor: Colors.brand.gold,
         };
 
   const handlePress = () => {
@@ -67,26 +68,15 @@ const HomeMessageCard: React.FC<HomeMessageCardProps> = ({
     <Pressable
       onPress={handlePress}
       accessibilityRole="button"
-      accessibilityLabel={`${copy.title}. ${copy.action.replace(" ›", "")}`}
+      accessibilityLabel={`${copy.title}. ${copy.support}`}
+      accessibilityHint="Opens the gift ideas"
       style={styles.card}
     >
       <View style={[styles.bar, { backgroundColor: copy.barColor }]} />
       <View style={styles.text}>
-        <Text style={styles.label}>{copy.label}</Text>
-        <Text style={styles.title}>{copy.title}</Text>
-        <Text style={styles.action}>{copy.action}</Text>
+        <Text style={styles.title}>{copy.title} ›</Text>
+        <Text style={styles.support}>{copy.support}</Text>
       </View>
-      {kind === "ideas" && ideas.thumbnails.length > 0 && (
-        <View style={styles.peek}>
-          {ideas.thumbnails.map((uri, i) => (
-            <Image
-              key={uri}
-              source={{ uri }}
-              style={[styles.peekThumb, PEEK_POSITIONS[i]]}
-            />
-          ))}
-        </View>
-      )}
     </Pressable>
   );
 };
@@ -96,13 +86,6 @@ function occasionLower(occasionType: string, recipientName: string): string {
     stripRecipientName(occasionType, recipientName)
   );
 }
-
-// "gift peek (fanned thumbnails)", 84×64: offsets of each card in the fan.
-const PEEK_POSITIONS = [
-  { left: 0, top: 3, width: 53, height: 53 },
-  { left: 18, top: 2, width: 48, height: 48 },
-  { left: 31, top: 8, width: 53, height: 53 },
-];
 
 const styles = StyleSheet.create({
   card: {
@@ -123,29 +106,13 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 6,
   },
-  label: {
-    ...Typography.messageLabel,
-    color: Colors.brand.mediumTeal,
-  },
   title: {
     ...Typography.messageTitle,
     color: Colors.brand.darkTeal,
   },
-  action: {
-    ...Typography.messageLink,
-    color: Colors.brand.gold,
-  },
-  peek: {
-    width: 84,
-    height: 64,
-    alignSelf: "center",
-  },
-  peekThumb: {
-    position: "absolute",
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: Colors.white,
-    backgroundColor: Colors.brand.beigeLight,
+  support: {
+    ...Typography.messageSupport,
+    color: "rgba(26,68,83,0.7)",
   },
 });
 
