@@ -140,7 +140,8 @@ const UpNextCard: React.FC<UpNextCardProps> = ({
               >
                 {ideas.thumbnails.map((uri, i) => (
                   <Animated.View
-                    key={uri}
+                    // Two ideas can share a picture.
+                    key={`${uri}-${i}`}
                     entering={
                       staged
                         ? FadeInDown.duration(200)

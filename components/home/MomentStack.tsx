@@ -21,7 +21,7 @@ import {
 } from "../../utils/home-occasions";
 import { firstName } from "../../lib/format-name";
 import UpNextCard from "./UpNextCard";
-import MomentBar from "./MomentBar";
+import MomentBar, { momentBarColor } from "./MomentBar";
 
 type MomentStackProps = {
   /** The lead moment and the next ones, in date order. */
@@ -67,12 +67,18 @@ const MomentStack: React.FC<MomentStackProps> = ({
   ideaStatus,
 }) => {
   const reduceMotion = useReduceMotionSetting();
+  const [pressedId, setPressedId] = useState<string | null>(null);
+  // The staged reveal belongs to a swap. Ideas that load into a card already
+  // on screen just appear.
+  const [swapped, setSwapped] = useState(false);
   const openDate = moments.find((o) => o.id === openId)?.date;
   const stackOpacity = useSharedValue(1);
   const stackFade = useAnimatedStyle(() => ({ opacity: stackOpacity.get() }));
 
   const handleOpen = (occasion: DatedOccasion) => {
     onOpen(occasion.id);
+    setSwapped(true);
+    setPressedId(null);
     // After the swap commits: the tapped bar unmounts, and VoiceOver's focus
     // move would cut off an announcement queued before it.
     setTimeout(() => {
@@ -124,9 +130,12 @@ const MomentStack: React.FC<MomentStackProps> = ({
               style={[
                 styles.moment,
                 {
-                  backgroundColor: sameDay ? undefined : color,
+                  backgroundColor: open
+                    ? color
+                    : momentBarColor(occasion, color, sameDay),
                   borderRadius: open ? CARD_RADIUS : BAR_RADIUS,
                 },
+                !open && pressedId === occasion.id && styles.pressed,
               ]}
             >
               {open ? (
@@ -136,7 +145,7 @@ const MomentStack: React.FC<MomentStackProps> = ({
                     color={color}
                     ideas={ideas.get(occasion.id)}
                     ideaStatus={ideaStatus}
-                    staged={!reduceMotion}
+                    staged={swapped && !reduceMotion}
                   />
                 </Animated.View>
               ) : (
@@ -146,6 +155,9 @@ const MomentStack: React.FC<MomentStackProps> = ({
                     color={color}
                     sameDay={sameDay}
                     onPress={() => handleOpen(occasion)}
+                    onPressChange={(pressed) =>
+                      setPressedId(pressed ? occasion.id : null)
+                    }
                   />
                 </Animated.View>
               )}
@@ -163,6 +175,9 @@ const styles = StyleSheet.create({
   },
   moment: {
     overflow: "hidden",
+  },
+  pressed: {
+    transform: [{ scale: 0.98 }],
   },
 });
 
