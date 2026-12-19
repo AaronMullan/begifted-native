@@ -9,8 +9,7 @@ import {
   formatOccasionType,
   stripRecipientName,
 } from "../../utils/home-occasions";
-import type { OccasionIdeas } from "../../utils/home-message";
-import { isFulfilledThisCycle } from "../../utils/home-message";
+import type { HomeIdeaStatus, OccasionIdeas } from "../../utils/home-message";
 import Avatar from "../Avatar";
 import OccasionOverflowMenu from "./OccasionOverflowMenu";
 
@@ -18,7 +17,7 @@ type ComingUpRowProps = {
   occasion: DatedOccasion;
   /** Undefined when not fetched (outside the lead window) or still loading. */
   ideas: OccasionIdeas | undefined;
-  findingIdeas: boolean;
+  ideaStatus: HomeIdeaStatus;
 };
 
 /**
@@ -29,7 +28,7 @@ type ComingUpRowProps = {
 const ComingUpRow: React.FC<ComingUpRowProps> = ({
   occasion,
   ideas,
-  findingIdeas,
+  ideaStatus,
 }) => {
   const router = useRouter();
   const recipientName = occasion.recipient?.name ?? "Someone";
@@ -37,13 +36,18 @@ const ComingUpRow: React.FC<ComingUpRowProps> = ({
     stripRecipientName(occasion.occasion_type, recipientName)
   );
   const readyCount = ideas?.count ?? 0;
-  const ideasPart = isFulfilledThisCycle(occasion)
-    ? null
-    : readyCount > 0
-      ? `${readyCount} ${readyCount === 1 ? "idea" : "ideas"} ready`
-      : findingIdeas
-        ? "finding ideas"
-        : null;
+  const ideasPart =
+    ideaStatus === "chosen"
+      ? "gift chosen"
+      : ideaStatus === "ready"
+        ? `${readyCount} ${readyCount === 1 ? "idea" : "ideas"} ready`
+        : ideaStatus === "on_the_way"
+          ? "finding ideas"
+          : ideaStatus === "failed"
+            ? "ideas didn't arrive"
+            : ideaStatus === "no_results"
+              ? "no ideas this time"
+              : null;
   const status = ideasPart ? `${occasionType} · ${ideasPart}` : occasionType;
 
   return (

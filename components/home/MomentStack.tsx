@@ -12,7 +12,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { Spacing } from "../../lib/spacing";
 import type { DatedOccasion } from "../../utils/home-occasions";
-import type { OccasionIdeas } from "../../utils/home-message";
+import type { HomeIdeaStatus, OccasionIdeas } from "../../utils/home-message";
 import {
   formatOccasionType,
   possessive,
@@ -29,8 +29,8 @@ type MomentStackProps = {
   openId: string;
   onOpen: (occasionId: string) => void;
   ideas: Map<string, OccasionIdeas>;
-  /** Whether the open moment has no ideas yet but a run is under way or due. */
-  findingIdeas: boolean;
+  /** The open moment's idea state. */
+  ideaStatus: HomeIdeaStatus;
 };
 
 // One shared spring moves every row, so the card and the bar trade heights and
@@ -53,7 +53,7 @@ const MomentStack: React.FC<MomentStackProps> = ({
   openId,
   onOpen,
   ideas,
-  findingIdeas,
+  ideaStatus,
 }) => {
   const reduceMotion = useReduceMotionSetting();
   const openDate = moments.find((o) => o.id === openId)?.date;
@@ -109,7 +109,7 @@ const MomentStack: React.FC<MomentStackProps> = ({
               <UpNextCard
                 occasion={occasion}
                 ideas={ideas.get(occasion.id)}
-                findingIdeas={findingIdeas}
+                ideaStatus={ideaStatus}
               />
             </Animated.View>
           ) : (

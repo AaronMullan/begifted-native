@@ -16,7 +16,7 @@ import OnTheHorizonGrid from "../../components/home/OnTheHorizonGrid";
 import { useHomeIdeas } from "../../hooks/use-home-ideas";
 import { useHomeMessageDismissals } from "../../hooks/use-home-message-dismissals";
 import { useUserPreferences } from "../../hooks/use-user-preferences";
-import { pickHomeMessage } from "../../utils/home-message";
+import { homeIdeaStatus, pickHomeMessage } from "../../utils/home-message";
 import {
   DEFAULT_LEAD_DAYS,
   giftIdeasEmptyState,
@@ -87,16 +87,20 @@ export default function Dashboard() {
           ).length,
         }
       : null;
-  // "Finding ideas" is the Gift Ideas list's own verdict for an empty set:
-  // a run is in flight, or the occasion is inside the lead window and due one.
-  const leadState = openMoment
-    ? giftIdeasEmptyState({
+  // With no idea to show, the card reports the Gift Ideas list's own verdict
+  // for an empty set, so the two screens never disagree.
+  const leadIdeaStatus = openMoment
+    ? homeIdeaStatus({
         occasion: openMoment,
-        leadDays: preferences?.notification_lead_days ?? DEFAULT_LEAD_DAYS,
-        remindersEnabled: preferences?.occasion_reminders_enabled !== false,
-        clientGenerating: false,
-        loadFailed: false,
-        now: occasionsUpdatedAt,
+        ideas: ideas.get(openMoment.id),
+        emptyState: giftIdeasEmptyState({
+          occasion: openMoment,
+          leadDays: preferences?.notification_lead_days ?? DEFAULT_LEAD_DAYS,
+          remindersEnabled: preferences?.occasion_reminders_enabled !== false,
+          clientGenerating: false,
+          loadFailed: false,
+          now: occasionsUpdatedAt,
+        }),
       })
     : null;
   const message =
@@ -206,9 +210,7 @@ export default function Dashboard() {
               openId={openMoment.id}
               onOpen={setOpenId}
               ideas={ideas}
-              findingIdeas={
-                leadState === "generating" || leadState === "scheduled"
-              }
+              ideaStatus={leadIdeaStatus}
             />
           )}
           {seeAll && (

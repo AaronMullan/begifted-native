@@ -16,8 +16,7 @@ import {
   approximateBirthdayLabel,
   approximateTimingPhrase,
 } from "../../utils/birthday";
-import type { OccasionIdeas } from "../../utils/home-message";
-import { isFulfilledThisCycle } from "../../utils/home-message";
+import type { HomeIdeaStatus, OccasionIdeas } from "../../utils/home-message";
 import Avatar from "../Avatar";
 
 /** The suggested order-by date sits this many days before the occasion, and
@@ -29,8 +28,7 @@ type UpNextCardProps = {
   occasion: DatedOccasion;
   /** Undefined until the recipient's ideas have loaded. */
   ideas: OccasionIdeas | undefined;
-  /** No ideas yet, but a run is under way or due: "Finding ideas". */
-  findingIdeas: boolean;
+  ideaStatus: HomeIdeaStatus;
 };
 
 /**
@@ -41,7 +39,7 @@ type UpNextCardProps = {
 const UpNextCard: React.FC<UpNextCardProps> = ({
   occasion,
   ideas,
-  findingIdeas,
+  ideaStatus,
 }) => {
   const router = useRouter();
   const recipientName = occasion.recipient?.name ?? "Someone";
@@ -68,19 +66,9 @@ const UpNextCard: React.FC<UpNextCardProps> = ({
   // An approximate birthday has no real day to count back from.
   const orderBy =
     !approximate && days > ORDER_AHEAD_DAYS ? orderByDate(occasion.date) : null;
-  // Once a gift is chosen there is nothing left to prompt; until the ideas
-  // have loaded, "Finding ideas" could be wrong.
-  const status =
-    isFulfilledThisCycle(occasion) || ideas === undefined
-      ? null
-      : readyCount > 0
-        ? {
-            title: `${readyCount} ${readyCount === 1 ? "idea" : "ideas"} ready`,
-            detail: orderBy ? `Aim to order by ${orderBy}` : null,
-          }
-        : findingIdeas
-          ? { title: "Finding ideas", detail: null }
-          : null;
+  const status = statusCopy(ideaStatus, readyCount, orderBy);
+  const showThumbs =
+    ideaStatus === "ready" && !!ideas && ideas.thumbnails.length > 0;
 
   const handlePress = () => {
     router.push(
@@ -116,7 +104,7 @@ const UpNextCard: React.FC<UpNextCardProps> = ({
         <>
           <View style={styles.divider} />
           <View style={styles.statusRow}>
-            {ideas && ideas.thumbnails.length > 0 && (
+            {showThumbs && (
               <View
                 style={[
                   styles.thumbs,
@@ -145,6 +133,35 @@ const UpNextCard: React.FC<UpNextCardProps> = ({
     </Pressable>
   );
 };
+
+/** The status row's two lines. A failed run gets no "try again" line: Gift
+ * Ideas offers a retry only when its own list is empty, which Home can't see. */
+function statusCopy(
+  ideaStatus: HomeIdeaStatus,
+  readyCount: number,
+  orderBy: string | null
+): { title: string; detail: string | null } | null {
+  switch (ideaStatus) {
+    case "chosen":
+      return { title: "Gift chosen", detail: null };
+    case "ready":
+      return {
+        title: `${readyCount} ${readyCount === 1 ? "idea" : "ideas"} ready`,
+        detail: orderBy ? `Aim to order by ${orderBy}` : null,
+      };
+    case "on_the_way":
+      return { title: "Ideas on the way", detail: null };
+    case "failed":
+      return { title: "Ideas didn't arrive", detail: null };
+    case "no_results":
+      return {
+        title: "No ideas this time",
+        detail: "None met our standard",
+      };
+    default:
+      return null;
+  }
+}
 
 function orderByDate(occasionDate: string): string {
   const date = new Date(`${occasionDate}T00:00:00`);

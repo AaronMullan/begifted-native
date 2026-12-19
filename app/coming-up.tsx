@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../hooks/use-auth";
 import { useOccasions } from "../hooks/use-occasions";
 import { useHomeIdeas } from "../hooks/use-home-ideas";
+import { homeIdeaStatus } from "../utils/home-message";
 import { useUserPreferences } from "../hooks/use-user-preferences";
 import {
   DEFAULT_LEAD_DAYS,
@@ -118,12 +119,13 @@ export default function ComingUp() {
                     key={occasion.id}
                     occasion={occasion}
                     ideas={ideas.get(occasion.id)}
-                    // Until the person's ideas arrive, "finding ideas" could be
-                    // wrong.
-                    findingIdeas={
-                      ideas.has(occasion.id) &&
-                      (state === "generating" || state === "scheduled")
-                    }
+                    // Moments past the lead window have no ideas fetched,
+                    // so they show a chosen gift or nothing.
+                    ideaStatus={homeIdeaStatus({
+                      occasion,
+                      ideas: ideas.get(occasion.id),
+                      emptyState: state,
+                    })}
                   />
                 );
               })}
