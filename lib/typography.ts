@@ -281,6 +281,11 @@ export const Typography = {
     fontSize: 19,
     lineHeight: 23,
   } satisfies TextStyle,
+  messageSupport: {
+    fontFamily: FontFamily.sans.regular,
+    fontSize: 13,
+    lineHeight: 16.9,
+  } satisfies TextStyle,
   messageLink: {
     fontFamily: FontFamily.sans.semibold,
     fontSize: 13,

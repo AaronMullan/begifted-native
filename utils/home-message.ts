@@ -2,6 +2,7 @@ import type { GiftSuggestion } from "../types/recipient";
 import type { DatedOccasion } from "./home-occasions";
 import { daysUntil } from "./home-occasions";
 import { approximateBirthdayLabel } from "./birthday";
+import { formatOccasionDate } from "./occasion-dates";
 import type { GiftIdeasEmptyState } from "../components/gifts/gift-ideas-state";
 
 /** An occasion's current set of gift ideas, as Home shows it. */
@@ -26,6 +27,25 @@ export type HomeMessage = {
   occasion: DatedOccasion;
   ideas: OccasionIdeas;
 };
+
+/** The suggested order-by date sits this many days before the occasion. */
+const ORDER_AHEAD_DAYS = 7;
+
+/**
+ * "Aug 26": the date to aim to order by, or null once it has passed. It is
+ * BeGifted's suggestion, never a shipping promise. An approximate birthday has
+ * no real day to count back from.
+ */
+export function suggestedOrderBy(occasion: DatedOccasion): string | null {
+  const approximate = approximateBirthdayLabel(
+    occasion.occasion_type,
+    occasion.recipient?.birthday
+  );
+  if (approximate || daysUntil(occasion.date) <= ORDER_AHEAD_DAYS) return null;
+  const date = new Date(`${occasion.date}T00:00:00`);
+  date.setDate(date.getDate() - ORDER_AHEAD_DAYS);
+  return formatOccasionDate(date, { month: "short" });
+}
 
 /** Within this many days an ideas update becomes "almost here". */
 export const URGENT_DAYS = 7;

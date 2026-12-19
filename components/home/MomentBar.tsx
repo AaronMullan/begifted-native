@@ -3,7 +3,6 @@ import { Text } from "react-native-paper";
 import { Colors } from "../../lib/colors";
 import { Typography } from "../../lib/typography";
 import { firstName } from "../../lib/format-name";
-import { recipientMarkerColor } from "../../lib/recipient-color";
 import { formatOccasionDate } from "../../utils/occasion-dates";
 import type { DatedOccasion } from "../../utils/home-occasions";
 import {
@@ -19,8 +18,12 @@ import {
 
 type MomentBarProps = {
   occasion: DatedOccasion;
+  /** This moment's color in the stack; it keeps it when it opens as the card. */
+  color: string;
   /** Grows this moment into the lead card where it sits. */
   onPress: () => void;
+  /** The stack insets the bar's container while a finger is down. */
+  onPressChange: (pressed: boolean) => void;
   /** Falls on the lead card's day: shown in the card's color, "also Dec 25". */
   sameDay?: boolean;
 };
@@ -29,14 +32,38 @@ type MomentBarProps = {
 // ("bar · Sam & Lee's Anniversary", 7148:15782).
 const SAME_DAY_BAR = "#3E5F69";
 
+/** A bar's fill: its own color, or the same-day tint when it is marked as
+ * falling on the open card's day. The stack fills the bar's container with
+ * the same color so nothing shows through while it changes size. */
+export function momentBarColor(
+  occasion: DatedOccasion,
+  color: string,
+  sameDay: boolean
+): string {
+  return isMarkedSameDay(occasion, sameDay) ? SAME_DAY_BAR : color;
+}
+
+// An approximate birthday never shows an exact date, so it isn't marked as
+// falling on the card's day.
+function isMarkedSameDay(occasion: DatedOccasion, sameDay: boolean): boolean {
+  return (
+    sameDay &&
+    !approximateBirthdayLabel(
+      occasion.occasion_type,
+      occasion.recipient?.birthday
+    )
+  );
+}
+
 /**
- * One of the next moments below the lead card (Figma "bar · Jimbob's
- * Birthday", 7148:11049), in the person's calendar marker color so it matches
- * their dots on Moments.
+ * One of the moments around the lead card (Figma "bar · Jimbob's Birthday",
+ * 7148:11049).
  */
 const MomentBar: React.FC<MomentBarProps> = ({
   occasion,
+  color,
   onPress,
+  onPressChange,
   sameDay = false,
 }) => {
   const recipientName = occasion.recipient?.name ?? "Someone";
@@ -48,9 +75,7 @@ const MomentBar: React.FC<MomentBarProps> = ({
     occasion.recipient?.birthday
   );
   const days = daysUntil(occasion.date);
-  // An approximate birthday never shows an exact date, so it isn't marked as
-  // falling on the card's day.
-  const markedSameDay = sameDay && !approximate;
+  const markedSameDay = isMarkedSameDay(occasion, sameDay);
   const when = markedSameDay
     ? `also ${formatOccasionDate(occasion.date, { month: "short" })}`
     : approximate
@@ -65,17 +90,14 @@ const MomentBar: React.FC<MomentBarProps> = ({
   return (
     <Pressable
       onPress={onPress}
+      onPressIn={() => onPressChange(true)}
+      onPressOut={() => onPressChange(false)}
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${when}`}
       accessibilityHint="Opens this moment as the main card"
-      style={({ pressed }) => [
+      style={[
         styles.bar,
-        {
-          backgroundColor: markedSameDay
-            ? SAME_DAY_BAR
-            : recipientMarkerColor(occasion.recipient_id),
-        },
-        pressed && styles.barPressed,
+        { backgroundColor: momentBarColor(occasion, color, sameDay) },
       ]}
     >
       {({ pressed }) => (
@@ -103,10 +125,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 12,
   },
-  // Press: the bar tints darker and insets to about 98%.
-  barPressed: {
-    transform: [{ scale: 0.98 }],
-  },
+  // Press: the bar tints darker; the stack insets its container.
   pressTint: {
     position: "absolute",
     top: 0,

@@ -10,6 +10,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
+import { Colors } from "../../lib/colors";
 import { Spacing } from "../../lib/spacing";
 import type { DatedOccasion } from "../../utils/home-occasions";
 import type { HomeIdeaStatus, OccasionIdeas } from "../../utils/home-message";
@@ -20,7 +21,7 @@ import {
 } from "../../utils/home-occasions";
 import { firstName } from "../../lib/format-name";
 import UpNextCard from "./UpNextCard";
-import MomentBar from "./MomentBar";
+import MomentBar, { momentBarColor } from "./MomentBar";
 
 type MomentStackProps = {
   /** The lead moment and the next ones, in date order. */
@@ -41,6 +42,16 @@ const GROW_SPRING = LinearTransition.springify(350)
   .dampingRatio(0.82)
   .reduceMotion(ReduceMotion.Never);
 const CROSSFADE_MS = 150;
+const CROSSFADE_FROM = 0.4;
+const CARD_RADIUS = 16;
+const BAR_RADIUS = 12;
+// A moment's color follows its place in date order and stays with it whether
+// it is the open card or a bar (Figma "05 · Grow in place", 1.1 and 1.4).
+const STACK_COLORS = [
+  Colors.brand.darkTeal,
+  Colors.brand.mediumTeal,
+  Colors.brand.gold,
+];
 const ANNOUNCE_DELAY_MS = 400;
 
 /**
@@ -56,12 +67,18 @@ const MomentStack: React.FC<MomentStackProps> = ({
   ideaStatus,
 }) => {
   const reduceMotion = useReduceMotionSetting();
+  const [pressedId, setPressedId] = useState<string | null>(null);
+  // The staged reveal belongs to a swap. Ideas that load into a card already
+  // on screen just appear.
+  const [swapped, setSwapped] = useState(false);
   const openDate = moments.find((o) => o.id === openId)?.date;
   const stackOpacity = useSharedValue(1);
   const stackFade = useAnimatedStyle(() => ({ opacity: stackOpacity.get() }));
 
   const handleOpen = (occasion: DatedOccasion) => {
     onOpen(occasion.id);
+    setSwapped(true);
+    setPressedId(null);
     // After the swap commits: the tapped bar unmounts, and VoiceOver's focus
     // move would cut off an announcement queued before it.
     setTimeout(() => {
@@ -73,7 +90,8 @@ const MomentStack: React.FC<MomentStackProps> = ({
     // staging. Reanimated skips layout animations under Reduce Motion, so the
     // fade is driven directly and opts back in.
     if (reduceMotion) {
-      stackOpacity.set(0);
+      // Not from zero: a fully clear stack reads as a pale flash of the page.
+      stackOpacity.set(CROSSFADE_FROM);
       stackOpacity.set(
         withTiming(1, {
           duration: CROSSFADE_MS,
@@ -98,35 +116,54 @@ const MomentStack: React.FC<MomentStackProps> = ({
     // Home's first render shows the stack as it is, without fading in.
     <LayoutAnimationConfig skipEntering>
       <Animated.View style={[styles.stack, stackFade]}>
-        {moments.map((occasion) =>
-          occasion.id === openId ? (
+        {moments.map((occasion, index) => {
+          const color = STACK_COLORS[index % STACK_COLORS.length];
+          const open = occasion.id === openId;
+          const sameDay = !open && occasion.date === openDate;
+          return (
+            // One container per moment for its whole life: it springs between
+            // bar and card height in its own color while the contents fade,
+            // so the page never shows through mid-swap.
             <Animated.View
-              key={`card-${occasion.id}`}
-              entering={cardIn}
-              exiting={out}
+              key={occasion.id}
               layout={layout}
+              style={[
+                styles.moment,
+                {
+                  backgroundColor: open
+                    ? color
+                    : momentBarColor(occasion, color, sameDay),
+                  borderRadius: open ? CARD_RADIUS : BAR_RADIUS,
+                },
+                !open && pressedId === occasion.id && styles.pressed,
+              ]}
             >
-              <UpNextCard
-                occasion={occasion}
-                ideas={ideas.get(occasion.id)}
-                ideaStatus={ideaStatus}
-              />
+              {open ? (
+                <Animated.View key="card" entering={cardIn} exiting={out}>
+                  <UpNextCard
+                    occasion={occasion}
+                    color={color}
+                    ideas={ideas.get(occasion.id)}
+                    ideaStatus={ideaStatus}
+                    staged={swapped && !reduceMotion}
+                  />
+                </Animated.View>
+              ) : (
+                <Animated.View key="bar" entering={barIn} exiting={out}>
+                  <MomentBar
+                    occasion={occasion}
+                    color={color}
+                    sameDay={sameDay}
+                    onPress={() => handleOpen(occasion)}
+                    onPressChange={(pressed) =>
+                      setPressedId(pressed ? occasion.id : null)
+                    }
+                  />
+                </Animated.View>
+              )}
             </Animated.View>
-          ) : (
-            <Animated.View
-              key={`bar-${occasion.id}`}
-              entering={barIn}
-              exiting={out}
-              layout={layout}
-            >
-              <MomentBar
-                occasion={occasion}
-                sameDay={occasion.date === openDate}
-                onPress={() => handleOpen(occasion)}
-              />
-            </Animated.View>
-          )
-        )}
+          );
+        })}
       </Animated.View>
     </LayoutAnimationConfig>
   );
@@ -135,6 +172,12 @@ const MomentStack: React.FC<MomentStackProps> = ({
 const styles = StyleSheet.create({
   stack: {
     gap: Spacing.upNextStackGap,
+  },
+  moment: {
+    overflow: "hidden",
+  },
+  pressed: {
+    transform: [{ scale: 0.98 }],
   },
 });
 

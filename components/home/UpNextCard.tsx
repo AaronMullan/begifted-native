@@ -7,6 +7,11 @@ import {
 } from "react-native";
 import { Text } from "react-native-paper";
 import { useRouter } from "expo-router";
+import Animated, {
+  FadeIn,
+  FadeInDown,
+  ReduceMotion,
+} from "react-native-reanimated";
 import { Colors } from "../../lib/colors";
 import { Typography } from "../../lib/typography";
 import { firstName } from "../../lib/format-name";
@@ -23,19 +28,24 @@ import {
   approximateTimingPhrase,
 } from "../../utils/birthday";
 import type { HomeIdeaStatus, OccasionIdeas } from "../../utils/home-message";
+import { suggestedOrderBy } from "../../utils/home-message";
 import Avatar from "../Avatar";
-
-/** The suggested order-by date sits this many days before the occasion, and
- * shows only while that date is still ahead. It is BeGifted's suggestion,
- * never a shipping promise. */
-const ORDER_AHEAD_DAYS = 7;
 
 type UpNextCardProps = {
   occasion: DatedOccasion;
+  /** This moment's color in the stack. */
+  color: string;
   /** Undefined until the recipient's ideas have loaded. */
   ideas: OccasionIdeas | undefined;
   ideaStatus: HomeIdeaStatus;
+  /** Thumbnails rise in one after another and View arrives last. Off under
+   * Reduce Motion, where everything appears with the card. */
+  staged: boolean;
 };
+
+// The card itself has settled by about this long after a bar is tapped.
+const STAGE_START_MS = 350;
+const STAGE_STEP_MS = 40;
 
 /**
  * Home's lead card for the soonest moment (Figma "Featured Moment - Front",
@@ -44,8 +54,10 @@ type UpNextCardProps = {
  */
 const UpNextCard: React.FC<UpNextCardProps> = ({
   occasion,
+  color,
   ideas,
   ideaStatus,
+  staged,
 }) => {
   const router = useRouter();
   // Type scales with the OS text size and padding doesn't, so the room the
@@ -72,9 +84,7 @@ const UpNextCard: React.FC<UpNextCardProps> = ({
     approximate ?? formatOccasionDate(occasion.date, { month: "short" });
 
   const readyCount = ideas?.count ?? 0;
-  // An approximate birthday has no real day to count back from.
-  const orderBy =
-    !approximate && days > ORDER_AHEAD_DAYS ? orderByDate(occasion.date) : null;
+  const orderBy = suggestedOrderBy(occasion);
   const status = statusCopy(ideaStatus, readyCount, orderBy);
   const showThumbs =
     ideaStatus === "ready" && !!ideas && ideas.thumbnails.length > 0;
@@ -90,7 +100,7 @@ const UpNextCard: React.FC<UpNextCardProps> = ({
       onPress={handlePress}
       accessibilityRole="button"
       accessibilityLabel={`${possessive(name)} ${occasionType}, ${countdown}. View gift ideas`}
-      style={styles.card}
+      style={[styles.card, { backgroundColor: color }]}
     >
       <Text style={styles.eyebrow}>{countdown}</Text>
       <View style={styles.person}>
@@ -129,11 +139,26 @@ const UpNextCard: React.FC<UpNextCardProps> = ({
                 ]}
               >
                 {ideas.thumbnails.map((uri, i) => (
-                  <Image
-                    key={uri}
-                    source={{ uri }}
-                    style={[styles.thumb, { left: i * THUMB_STEP }]}
-                  />
+                  <Animated.View
+                    // Two ideas can share a picture.
+                    key={`${uri}-${i}`}
+                    entering={
+                      staged
+                        ? FadeInDown.duration(200)
+                            .delay(STAGE_START_MS + i * STAGE_STEP_MS)
+                            .withInitialValues({
+                              transform: [{ translateY: 12 }],
+                            })
+                            .reduceMotion(ReduceMotion.Never)
+                        : undefined
+                    }
+                    style={[
+                      styles.thumb,
+                      { left: i * THUMB_STEP, borderColor: color },
+                    ]}
+                  >
+                    <Image source={{ uri }} style={styles.thumbImage} />
+                  </Animated.View>
                 ))}
               </View>
             )}
@@ -143,7 +168,19 @@ const UpNextCard: React.FC<UpNextCardProps> = ({
                 <Text style={styles.statusDetail}>{status.detail}</Text>
               )}
             </View>
-            <Text style={styles.view}>View ›</Text>
+            <Animated.View
+              entering={
+                staged && showThumbs
+                  ? FadeIn.duration(200)
+                      .delay(
+                        STAGE_START_MS + ideas.thumbnails.length * STAGE_STEP_MS
+                      )
+                      .reduceMotion(ReduceMotion.Never)
+                  : undefined
+              }
+            >
+              <Text style={styles.view}>View ›</Text>
+            </Animated.View>
           </View>
         </>
       )}
@@ -180,12 +217,6 @@ function statusCopy(
   }
 }
 
-function orderByDate(occasionDate: string): string {
-  const date = new Date(`${occasionDate}T00:00:00`);
-  date.setDate(date.getDate() - ORDER_AHEAD_DAYS);
-  return formatOccasionDate(date, { month: "short" });
-}
-
 /** The 31pt serif title sits in a 29pt line box, and iOS clips glyphs at the
  * Text's own bounds. This much padding widens the bounds for the first line's
  * ascenders and the last line's descenders; a matching negative margin keeps
@@ -197,7 +228,6 @@ const THUMB_STEP = 22;
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: Colors.brand.darkTeal,
     borderRadius: 16,
     paddingTop: 30,
     paddingHorizontal: 24,
@@ -245,8 +275,12 @@ const styles = StyleSheet.create({
     height: THUMB,
     borderRadius: 8,
     borderWidth: 2,
-    borderColor: Colors.brand.darkTeal,
     backgroundColor: Colors.brand.beigeLight,
+    overflow: "hidden",
+  },
+  thumbImage: {
+    width: "100%",
+    height: "100%",
   },
   statusText: {
     flex: 1,
