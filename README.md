@@ -151,7 +151,9 @@ Other useful scripts:
 npm test           # Jest
 npm run typecheck  # tsc --noEmit
 npm run lint       # ESLint
-npm run update     # OTA publish (preflight, then eas update)
+npm run update:preview  # OTA to the team build (preflight, then eas update)
+npm run update:promote  # republish a tested preview update to production
+npm run update     # OTA straight to production
 ```
 
 ## Project structure
