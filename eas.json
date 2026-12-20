@@ -10,7 +10,7 @@
     },
     "preview": {
       "distribution": "store",
-      "channel": "production",
+      "channel": "preview",
       "ios": {
         "simulator": false,
         "autoIncrement": true

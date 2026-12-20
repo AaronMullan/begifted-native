@@ -53,7 +53,9 @@ The old `eas secret:*` commands are replaced by `eas env:*`.
 
 ## OTA updates (`npm run update`)
 
-`eas update` builds the bundle **on your machine**, so it uses your shell and `.env` / `.env.local`, not the variables stored on EAS. `npm run update` first runs `scripts/assert-ota-env.mjs`, which stops the publish if `EXPO_PUBLIC_SENTRY_DSN` is missing. Always publish through it. If a value changed since the last publish, add `--clear-cache` so Metro doesn't reuse the old one.
+`eas update` builds the bundle **on your machine**, so it uses your shell and `.env` / `.env.local`, not the variables stored on EAS. `npm run update` first runs `scripts/assert-ota-env.mjs`, which stops the publish if `EXPO_PUBLIC_SENTRY_DSN` is missing. Always publish through it.
+
+There are two update channels. `npm run update:preview` runs the same check and publishes to `preview`, which only the team's build (the `preview` build profile) receives. Once the team has tested it, `npm run update:promote -- --group <groupId>` republishes that same bundle to `production`. `npm run update` publishes straight to `production` without the team seeing it first. If a value changed since the last publish, add `--clear-cache` so Metro doesn't reuse the old one.
 
 ## Supabase (edge functions and migrations)
 
