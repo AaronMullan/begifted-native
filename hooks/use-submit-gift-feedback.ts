@@ -377,6 +377,12 @@ export function useSubmitGiftFeedback() {
           { userId: data.user_id },
           queryKeys.userPreferences(data.user_id)
         ).catch((err) => console.error("Giver re-synthesis threw:", err));
+        // A database trigger marks the moment fulfilled on this insert. Home
+        // and Moments read that from the occasion lists, which stay mounted
+        // and fresh, so nothing else would refetch them.
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.occasions(data.user_id),
+        });
       }
       if (!GIFT_REMOVAL_ACTIONS.includes(vars.action)) return;
       const remaining = queryClient.getQueryData<GiftSuggestionsData>(
