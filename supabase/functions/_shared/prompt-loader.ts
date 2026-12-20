@@ -20,14 +20,16 @@ export async function loadActivePrompt(
       .select("prompt_text")
       .eq("prompt_key", promptKey)
       .eq("is_active", true)
-      .single();
+      // Some keys are optional and have no row until one is saved in the
+      // Playground; .single() would turn that normal case into a 406.
+      .maybeSingle();
 
-    if (error || !data?.prompt_text) {
-      console.log(`No active prompt found for "${promptKey}", using fallback.`);
+    if (error) {
+      console.error(`Error loading prompt "${promptKey}":`, error);
       return fallback;
     }
 
-    return data.prompt_text;
+    return data?.prompt_text || fallback;
   } catch (err) {
     console.error(`Error loading prompt "${promptKey}":`, err);
     return fallback;
