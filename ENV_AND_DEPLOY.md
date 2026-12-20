@@ -61,7 +61,7 @@ There are two update channels. `npm run update:preview` runs the same check and 
 
 Merging to `main` deploys edge functions (`.github/workflows/deploy-edge-functions.yml`) and applies migrations (`.github/workflows/apply-migrations.yml`). Both use the `SUPABASE_ACCESS_TOKEN` repository secret. The weekly safety evals (`.github/workflows/safety-evals.yml`) use `SAFETY_EVAL_EMAIL`, `SAFETY_EVAL_PASSWORD` and `OPENAI_API_KEY`.
 
-Edge functions read their own secrets at runtime. They are set in Supabase, not in this repo: `supabase secrets list --project-ref <ref>` shows them. They cover the AI providers (`AI_PROVIDER`, `AI_MODEL`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_AI_API_KEY`), Sign in with Apple, Customer.io, Resend, Jira, Sentry, and `BEGIFTED_API_URL`. Supabase provides `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` itself.
+Edge functions read their own secrets at runtime. They are set in Supabase, not in this repo: `supabase secrets list --remote=<ref>` shows them (CLI v3; setting one non-interactively needs `--yes`). They cover the AI providers (`AI_PROVIDER`, `AI_MODEL`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_AI_API_KEY`), Sign in with Apple, Customer.io, Resend, Jira, Sentry, and `BEGIFTED_API_URL`. Supabase provides `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` itself.
 
 ## One-off scripts
 
