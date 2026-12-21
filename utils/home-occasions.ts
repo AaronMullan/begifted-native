@@ -1,5 +1,6 @@
 import type { Occasion } from "../lib/api";
 import { lookupOccasionDate } from "./occasion-dates";
+import { approximateBirthdayLabel } from "./birthday";
 
 /** An occasion guaranteed to carry a real date — the only kind Home features. */
 export type DatedOccasion = Occasion & { date: string };
@@ -132,4 +133,34 @@ export function stripRecipientName(occasionType: string, name: string): string {
     ""
   );
   return stripped || occasionType;
+}
+
+export type StackSlot = {
+  /** Which distinct date this moment falls on, counted from the earliest. */
+  dateIndex: number;
+  /** Another moment in the stack falls on the same date. */
+  sharesDate: boolean;
+};
+
+/**
+ * Where each stack moment sits among the stack's distinct dates, keyed by
+ * occasion id. Assumes date order. An approximate birthday is dated on a
+ * planning anchor rather than a real day, so it never shares a date.
+ */
+export function stackSlots(moments: DatedOccasion[]): Map<string, StackSlot> {
+  const dateKey = (o: DatedOccasion) =>
+    approximateBirthdayLabel(o.occasion_type, o.recipient?.birthday)
+      ? `approximate:${o.id}`
+      : o.date;
+  const keys = moments.map(dateKey);
+  const distinct = [...new Set(keys)];
+  return new Map(
+    moments.map((o, i) => [
+      o.id,
+      {
+        dateIndex: distinct.indexOf(keys[i]),
+        sharesDate: keys.filter((k) => k === keys[i]).length > 1,
+      },
+    ])
+  );
 }

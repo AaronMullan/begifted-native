@@ -17,11 +17,12 @@ import type { HomeIdeaStatus, OccasionIdeas } from "../../utils/home-message";
 import {
   formatOccasionType,
   possessive,
+  stackSlots,
   stripRecipientName,
 } from "../../utils/home-occasions";
 import { firstName } from "../../lib/format-name";
 import UpNextCard from "./UpNextCard";
-import MomentBar, { momentBarColor } from "./MomentBar";
+import MomentBar from "./MomentBar";
 
 type MomentStackProps = {
   /** The lead moment and the next ones, in date order. */
@@ -45,13 +46,17 @@ const CROSSFADE_MS = 150;
 const CROSSFADE_FROM = 0.4;
 const CARD_RADIUS = 16;
 const BAR_RADIUS = 12;
-// A moment's color follows its place in date order and stays with it whether
-// it is the open card or a bar (Figma "05 · Grow in place", 1.1 and 1.4).
+// A moment's color follows its date's place among the stack's distinct dates,
+// so moments on one date share a color, and it stays with the moment whether
+// it is the open card or a bar (Figma Home 2.2 and 2.4).
 const STACK_COLORS = [
   Colors.brand.darkTeal,
   Colors.brand.mediumTeal,
   Colors.brand.gold,
 ];
+// A bar whose date another stack moment shares is drawn lighter, so the open
+// card stands out from the bars in its own color (Figma Home 2.4, 7148:11474).
+const SHARED_DATE_BAR_OPACITY = 0.82;
 const ANNOUNCE_DELAY_MS = 400;
 
 /**
@@ -71,7 +76,8 @@ const MomentStack: React.FC<MomentStackProps> = ({
   // The staged reveal belongs to a swap. Ideas that load into a card already
   // on screen just appear.
   const [swapped, setSwapped] = useState(false);
-  const openDate = moments.find((o) => o.id === openId)?.date;
+  const slots = stackSlots(moments);
+  const openDateIndex = slots.get(openId)?.dateIndex;
   const stackOpacity = useSharedValue(1);
   const stackFade = useAnimatedStyle(() => ({ opacity: stackOpacity.get() }));
 
@@ -116,23 +122,30 @@ const MomentStack: React.FC<MomentStackProps> = ({
     // Home's first render shows the stack as it is, without fading in.
     <LayoutAnimationConfig skipEntering>
       <Animated.View style={[styles.stack, stackFade]}>
-        {moments.map((occasion, index) => {
-          const color = STACK_COLORS[index % STACK_COLORS.length];
+        {moments.map((occasion) => {
+          const slot = slots.get(occasion.id);
+          const color =
+            STACK_COLORS[(slot?.dateIndex ?? 0) % STACK_COLORS.length];
           const open = occasion.id === openId;
-          const sameDay = !open && occasion.date === openDate;
+          // By slot, not raw date, so the "also Dec 25" label and the shared
+          // color always agree.
+          const sameDay = !open && slot?.dateIndex === openDateIndex;
+          const lightened = !open && slot?.sharesDate === true;
           return (
             // One container per moment for its whole life: it springs between
             // bar and card height in its own color while the contents fade,
-            // so the page never shows through mid-swap.
+            // so the page never shows through mid-swap. It is the only layer
+            // that paints the color: a second fill inside would stack with a
+            // lightened bar's opacity.
             <Animated.View
               key={occasion.id}
               layout={layout}
               style={[
                 styles.moment,
                 {
-                  backgroundColor: open
-                    ? color
-                    : momentBarColor(occasion, color, sameDay),
+                  backgroundColor: lightened
+                    ? withOpacity(color, SHARED_DATE_BAR_OPACITY)
+                    : color,
                   borderRadius: open ? CARD_RADIUS : BAR_RADIUS,
                 },
                 !open && pressedId === occasion.id && styles.pressed,
@@ -152,7 +165,6 @@ const MomentStack: React.FC<MomentStackProps> = ({
                 <Animated.View key="bar" entering={barIn} exiting={out}>
                   <MomentBar
                     occasion={occasion}
-                    color={color}
                     sameDay={sameDay}
                     onPress={() => handleOpen(occasion)}
                     onPressChange={(pressed) =>
@@ -180,6 +192,14 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.98 }],
   },
 });
+
+/** A #RRGGBB color with an alpha channel. */
+function withOpacity(hex: string, opacity: number): string {
+  const alpha = Math.round(opacity * 255)
+    .toString(16)
+    .padStart(2, "0");
+  return `${hex}${alpha}`;
+}
 
 function momentTitle(occasion: DatedOccasion): string {
   const name = occasion.recipient?.name ?? "Someone";
