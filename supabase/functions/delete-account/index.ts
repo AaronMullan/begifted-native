@@ -7,6 +7,7 @@ import { decodeJwt, importPKCS8, SignJWT } from "https://esm.sh/jose@5.9.6";
 import { internalErrorResponse } from "../_shared/error-response.ts";
 import { deleteStripeCustomers, type StripeCustomerRef } from "./stripe.ts";
 import { deleteCustomerIoPerson } from "./customerio.ts";
+import { anonymizeGenerationRuns } from "./generation-runs.ts";
 
 // Permanently deletes the caller's account and all data they own (DEV-260).
 // We verify the caller's JWT, then delete with the service role using the
@@ -37,6 +38,10 @@ import { deleteCustomerIoPerson } from "./customerio.ts";
 // is the worse outcome, and the user can retry. The webhook log rows that
 // carry the user's email and Stripe ids are deleted with the rest of their
 // data.
+//
+// gift_generation_runs is telemetry with no foreign keys, so nothing cascades
+// to it. Its rows are kept for the funnel counts with the user, recipient and
+// occasion IDs cleared, before the rows those IDs point at are deleted.
 //
 // The Customer.io person goes last, after the auth user: customerio-sync
 // skips any event whose auth user is gone, so no sync that starts afterwards
@@ -151,6 +156,14 @@ serve(async (req: Request) => {
           500
         );
       }
+    }
+
+    const runsError = await anonymizeGenerationRuns(admin, userId);
+    if (runsError) {
+      return jsonResponse(
+        { error: `Failed to clear generation records: ${runsError}` },
+        500
+      );
     }
 
     // FK-safe order. Each delete targets only rows owned by the verified user.
