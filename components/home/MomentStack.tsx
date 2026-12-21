@@ -76,8 +76,8 @@ const MomentStack: React.FC<MomentStackProps> = ({
   // The staged reveal belongs to a swap. Ideas that load into a card already
   // on screen just appear.
   const [swapped, setSwapped] = useState(false);
-  const openDate = moments.find((o) => o.id === openId)?.date;
   const slots = stackSlots(moments);
+  const openDateIndex = slots.get(openId)?.dateIndex;
   const stackOpacity = useSharedValue(1);
   const stackFade = useAnimatedStyle(() => ({ opacity: stackOpacity.get() }));
 
@@ -127,7 +127,9 @@ const MomentStack: React.FC<MomentStackProps> = ({
           const color =
             STACK_COLORS[(slot?.dateIndex ?? 0) % STACK_COLORS.length];
           const open = occasion.id === openId;
-          const sameDay = !open && occasion.date === openDate;
+          // By slot, not raw date, so the "also Dec 25" label and the shared
+          // color always agree.
+          const sameDay = !open && slot?.dateIndex === openDateIndex;
           const lightened = !open && slot?.sharesDate === true;
           return (
             // One container per moment for its whole life: it springs between
