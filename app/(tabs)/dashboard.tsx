@@ -234,8 +234,12 @@ export default function Dashboard() {
           {groups.horizon.length > 0 && (
             <>
               {/* Anchors On The Horizon just above the nav when there's room;
-                  past its floor the column scrolls instead. */}
-              <View style={styles.horizonGap} />
+                  past its floor the column scrolls instead. With no stack
+                  above there is nothing to anchor away from, so the section
+                  sits directly under See all. */}
+              <View
+                style={openMoment ? styles.horizonGap : styles.horizonGapFixed}
+              />
               <OnTheHorizonGrid occasions={groups.horizon} />
             </>
           )}
@@ -301,6 +305,9 @@ const styles = StyleSheet.create({
   horizonGap: {
     flexGrow: 1,
     minHeight: Spacing.upNextToHorizonMin,
+  },
+  horizonGapFixed: {
+    height: Spacing.upNextToHorizonMin,
   },
   loadingContainer: {
     flex: 1,

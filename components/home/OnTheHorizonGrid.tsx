@@ -14,6 +14,7 @@ import { Spacing } from "../../lib/spacing";
 import type { DatedOccasion } from "../../utils/home-occasions";
 import {
   formatOccasionType,
+  isFulfilledThisCycle,
   possessive,
   stripRecipientName,
 } from "../../utils/home-occasions";
@@ -68,6 +69,7 @@ function HorizonCard({
   const occasionType = formatOccasionType(
     stripRecipientName(occasion.occasion_type, name)
   );
+  const giftChosen = isFulfilledThisCycle(occasion);
 
   const handlePress = () => {
     router.push(`/gifts/${occasion.recipient_id}?occasionId=${occasion.id}`);
@@ -77,13 +79,16 @@ function HorizonCard({
     <Pressable
       onPress={handlePress}
       accessibilityRole="button"
-      accessibilityLabel={`View ${possessive(name)} ${occasionType}`}
+      accessibilityLabel={`View ${possessive(name)} ${occasionType}${
+        giftChosen ? ", gift chosen" : ""
+      }`}
       style={[styles.card, { width }]}
     >
       <View style={styles.titleGroup}>
         <Text style={styles.title}>{possessive(name)}</Text>
         <Text style={styles.title}>{occasionType}</Text>
       </View>
+      {giftChosen && <Text style={styles.status}>Gift chosen</Text>}
       <View style={styles.footer}>
         <View style={styles.dateRow}>
           <Text style={styles.dateText}>
@@ -153,6 +158,11 @@ const styles = StyleSheet.create({
   title: {
     ...Typography.h3,
     color: Colors.brand.darkTeal,
+  },
+  // Coming up's status line, so a chosen gift reads the same in both places.
+  status: {
+    ...Typography.largeCta,
+    color: Colors.brand.gold,
   },
   footer: {
     flexDirection: "row",
