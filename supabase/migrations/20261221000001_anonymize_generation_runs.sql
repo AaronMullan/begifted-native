@@ -2,22 +2,18 @@
 -- they describe and the funnel counts survive deletions. What the rows may
 -- keep about a deleted account is the counts only: nothing that ties a run to
 -- a person or describes one. This migration puts that rule in the database,
--- for rows already stored when the account goes and for rows that arrive
+-- for rows already stored when the profile is deleted and for rows that arrive
 -- afterwards.
 
--- Error text is free-form and can quote the ID it failed on.
+-- A reason or error is kept only when it is one of the pipeline's own codes.
+-- Anything else is thrown text, which can quote an ID, a product or a person.
 CREATE OR REPLACE FUNCTION public.scrub_generation_run_text(p text)
 RETURNS text
 LANGUAGE sql
 IMMUTABLE
 SET search_path = ''
 AS $$
-  SELECT regexp_replace(
-    p,
-    '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}',
-    '[removed]',
-    'gi'
-  );
+  SELECT CASE WHEN p IS NULL OR p ~ '^[a-z0-9_]+$' THEN p ELSE '[removed]' END;
 $$;
 
 -- Reduces a run's JSON detail (rejections, attempts, link_check) to numbers,
@@ -43,7 +39,10 @@ BEGIN
           SELECT jsonb_object_agg(k, public.scrub_generation_run_json(v, k))
           FROM jsonb_each(p) AS t(k, v)
           WHERE jsonb_typeof(v) <> 'string'
-            OR k IN ('stage', 'reason', 'source', 'service_tier', 'error')
+            OR k IN (
+              'stage', 'reason', 'source', 'service_tier', 'tier_fallback',
+              'error'
+            )
         ),
         '{}'::jsonb
       );
@@ -65,6 +64,7 @@ BEGIN
         WHEN 'stage' THEN p
         WHEN 'source' THEN p
         WHEN 'service_tier' THEN p
+        WHEN 'tier_fallback' THEN p
         ELSE 'null'::jsonb
       END;
     ELSE
@@ -73,24 +73,15 @@ BEGIN
 END;
 $$;
 
--- Called by delete-account once the profile row is gone. It refuses while the
--- profile exists, so a delete that fails partway cannot leave a living account
--- with its run history cut loose.
-CREATE OR REPLACE FUNCTION public.anonymize_gift_generation_runs(
-  p_user_id uuid
-)
-RETURNS integer
+-- Runs in the profile delete's own transaction, so an account cannot be gone
+-- with its run rows still pointing at it, whichever path deleted the profile.
+CREATE OR REPLACE FUNCTION public.anonymize_gift_generation_runs_of_profile()
+RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE
-  v_count integer;
 BEGIN
-  IF EXISTS (SELECT 1 FROM public.profiles WHERE id = p_user_id) THEN
-    RAISE EXCEPTION 'profile % still exists', p_user_id
-      USING ERRCODE = '55000';
-  END IF;
-
   UPDATE public.gift_generation_runs
   SET
     user_id = NULL,
@@ -100,23 +91,23 @@ BEGIN
     rejections = public.scrub_generation_run_json(rejections),
     attempts = public.scrub_generation_run_json(attempts),
     link_check = public.scrub_generation_run_json(link_check)
-  WHERE user_id = p_user_id;
-
-  GET DIAGNOSTICS v_count = ROW_COUNT;
-  RETURN v_count;
+  WHERE user_id = OLD.id;
+  RETURN NULL;
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.anonymize_gift_generation_runs(uuid)
-  FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.anonymize_gift_generation_runs(uuid)
-  TO service_role;
+DROP TRIGGER IF EXISTS anonymize_gift_generation_runs_on_profile_delete
+  ON public.profiles;
+CREATE TRIGGER anonymize_gift_generation_runs_on_profile_delete
+  AFTER DELETE ON public.profiles
+  FOR EACH ROW
+  EXECUTE FUNCTION public.anonymize_gift_generation_runs_of_profile();
 
 -- A run row is written when the generation finishes, which can be after the
 -- account that started it was deleted. Such a row is stored already
 -- anonymized. A row whose owner is alive always carries user_id, filled from
 -- the recipient if the writer left it out, because user_id is the only way the
--- function above finds an account's rows.
+-- trigger above finds an account's rows.
 CREATE OR REPLACE FUNCTION public.guard_gift_generation_run_owner()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -132,8 +123,8 @@ BEGIN
 
   IF NEW.user_id IS NOT NULL THEN
     -- The row lock makes this insert and a concurrent profile delete take
-    -- turns: either the delete waits and the later anonymize call sees this
-    -- row, or this waits and finds the profile gone.
+    -- turns: either the delete waits and its trigger then sees this row, or
+    -- this waits and finds the profile gone.
     PERFORM 1 FROM public.profiles p WHERE p.id = NEW.user_id FOR KEY SHARE;
     IF FOUND THEN
       RETURN NEW;
@@ -157,3 +148,14 @@ CREATE TRIGGER guard_gift_generation_run_owner
   BEFORE INSERT ON public.gift_generation_runs
   FOR EACH ROW
   EXECUTE FUNCTION public.guard_gift_generation_run_owner();
+
+-- Firing a trigger does not check EXECUTE on its function, so this only closes
+-- the /rest/v1/rpc surface.
+REVOKE EXECUTE ON FUNCTION public.anonymize_gift_generation_runs_of_profile()
+  FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.guard_gift_generation_run_owner()
+  FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.scrub_generation_run_text(text)
+  FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.scrub_generation_run_json(jsonb, text)
+  FROM PUBLIC, anon, authenticated;

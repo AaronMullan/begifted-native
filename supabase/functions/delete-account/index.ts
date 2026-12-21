@@ -38,12 +38,6 @@ import { deleteCustomerIoPerson } from "./customerio.ts";
 // carry the user's email and Stripe ids are deleted with the rest of their
 // data.
 //
-// gift_generation_runs is telemetry with no foreign keys, so nothing cascades
-// to it. Its rows are kept for the funnel counts and stripped of everything
-// about the person by anonymize_gift_generation_runs, once the owned rows are
-// deleted. A run still generating at that moment is covered by an insert
-// trigger on the table.
-//
 // The Customer.io person goes last, after the auth user: customerio-sync
 // skips any event whose auth user is gone, so no sync that starts afterwards
 // can re-create the person (customerio.ts narrows the window for one already
@@ -175,19 +169,6 @@ serve(async (req: Request) => {
           500
         );
       }
-    }
-
-    // After the profile is gone: the database function refuses while it
-    // exists. A failure here leaves the auth user, so the delete is retryable.
-    const { error: runsError } = await admin.rpc(
-      "anonymize_gift_generation_runs",
-      { p_user_id: userId }
-    );
-    if (runsError) {
-      return jsonResponse(
-        { error: `Failed to clear generation records: ${runsError.message}` },
-        500
-      );
     }
 
     const { error: authDeleteError } =
