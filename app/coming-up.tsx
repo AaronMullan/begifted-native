@@ -43,6 +43,7 @@ export default function ComingUp() {
   } = useOccasions();
   const { data: preferences } = useUserPreferences();
   const leadDays = preferences?.notification_lead_days ?? DEFAULT_LEAD_DAYS;
+  const remindersEnabled = preferences?.occasion_reminders_enabled !== false;
   const moments = upcomingDatedOccasions(occasionsData ?? []);
   // Ideas exist only inside the generation lead window, so only those
   // moments need their person's suggestions fetched.
@@ -108,8 +109,7 @@ export default function ComingUp() {
                 const state = giftIdeasEmptyState({
                   occasion,
                   leadDays,
-                  remindersEnabled:
-                    preferences?.occasion_reminders_enabled !== false,
+                  remindersEnabled,
                   clientGenerating: false,
                   loadFailed: false,
                   now: dataUpdatedAt,
@@ -125,6 +125,7 @@ export default function ComingUp() {
                       occasion,
                       ideas: ideas.get(occasion.id),
                       emptyState: state,
+                      remindersEnabled,
                     })}
                   />
                 );

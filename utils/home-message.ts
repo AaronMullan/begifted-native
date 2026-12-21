@@ -111,6 +111,7 @@ export type HomeIdeaStatus =
   | "failed"
   | "no_results"
   | "none"
+  | "reminders_off"
   | "load_failed"
   | null;
 
@@ -122,12 +123,14 @@ export function homeIdeaStatus({
   occasion,
   ideas,
   emptyState,
+  remindersEnabled,
 }: {
   occasion: Pick<DatedOccasion, "date" | "is_annual" | "fulfilled_at">;
   /** Undefined until the person's ideas have loaded. */
   ideas: OccasionIdeas | undefined;
   /** The Gift Ideas list's verdict for this occasion with no idea visible. */
   emptyState: GiftIdeasEmptyState;
+  remindersEnabled: boolean;
 }): HomeIdeaStatus {
   if (isFulfilledThisCycle(occasion)) return "chosen";
   // Until the ideas load, an empty-list verdict could be wrong.
@@ -148,9 +151,11 @@ export function homeIdeaStatus({
       return "failed";
     case "no_results":
       return "no_results";
-    // No run is due or in flight and none failed, e.g. reminders are off.
+    // No run is due or in flight and none failed. With reminders off that
+    // is the reason and nothing will come; with them on, a finished set has
+    // no idea left to show.
     default:
-      return "none";
+      return remindersEnabled ? "none" : "reminders_off";
   }
 }
 
