@@ -561,6 +561,9 @@ export function useAddRecipientFlow(
         name: extracted.name,
         relationship_type: extracted.relationship_type,
         interests: extracted.interests || [],
+        // Saved as the person's standing rules; generation enforces them.
+        already_owns: extracted.already_owns,
+        avoid: extracted.avoid,
         birthday: extracted.birthday || initialBirthday || undefined,
         // saveRecipient turns a stated age into the birth year.
         age: extracted.age ?? undefined,
