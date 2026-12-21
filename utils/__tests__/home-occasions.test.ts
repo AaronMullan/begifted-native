@@ -1,5 +1,10 @@
 import type { Occasion } from "../../lib/api";
-import { formatOccasionTypeLower, groupHomeOccasions } from "../home-occasions";
+import type { DatedOccasion } from "../home-occasions";
+import {
+  formatOccasionTypeLower,
+  groupHomeOccasions,
+  stackSlots,
+} from "../home-occasions";
 
 function isoInDays(days: number): string {
   const d = new Date();
@@ -94,5 +99,60 @@ describe("formatOccasionTypeLower", () => {
     expect(formatOccasionTypeLower("high_school_graduation")).toBe(
       "high school graduation"
     );
+  });
+});
+
+describe("stackSlots", () => {
+  const christmas = isoInDays(8);
+  const later = isoInDays(20);
+  const dated = (id: string, date: string, extra = {}) =>
+    occasion(id, date, extra) as DatedOccasion;
+
+  it("gives each distinct date its own index when no dates repeat", () => {
+    const slots = stackSlots([
+      dated("a", christmas),
+      dated("b", later),
+      dated("c", isoInDays(30)),
+    ]);
+    expect([...slots.values()]).toEqual([
+      { dateIndex: 0, sharesDate: false },
+      { dateIndex: 1, sharesDate: false },
+      { dateIndex: 2, sharesDate: false },
+    ]);
+  });
+
+  it("puts every moment on one date in the first slot", () => {
+    const slots = stackSlots([
+      dated("a", christmas),
+      dated("b", christmas),
+      dated("c", christmas),
+    ]);
+    expect([...slots.values()]).toEqual([
+      { dateIndex: 0, sharesDate: true },
+      { dateIndex: 0, sharesDate: true },
+      { dateIndex: 0, sharesDate: true },
+    ]);
+  });
+
+  it("counts the next date as second, not third, after a shared date", () => {
+    const slots = stackSlots([
+      dated("a", christmas),
+      dated("b", christmas),
+      dated("c", later),
+    ]);
+    expect(slots.get("b")).toEqual({ dateIndex: 0, sharesDate: true });
+    expect(slots.get("c")).toEqual({ dateIndex: 1, sharesDate: false });
+  });
+
+  it("never pairs an approximate birthday with a moment on its anchor day", () => {
+    const slots = stackSlots([
+      dated("a", christmas),
+      dated("b", christmas, {
+        occasion_type: "birthday",
+        recipient: { birthday: "--06-01/--06-30" },
+      }),
+    ]);
+    expect(slots.get("a")).toEqual({ dateIndex: 0, sharesDate: false });
+    expect(slots.get("b")).toEqual({ dateIndex: 1, sharesDate: false });
   });
 });
