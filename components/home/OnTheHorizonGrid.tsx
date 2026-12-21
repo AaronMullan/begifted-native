@@ -72,7 +72,9 @@ function HorizonCard({
   const giftChosen = isFulfilledThisCycle(occasion);
 
   const handlePress = () => {
-    router.push(`/gifts/${occasion.recipient_id}?occasionId=${occasion.id}`);
+    router.push(
+      `/person/${occasion.recipient_id}?tab=gifts&occasionId=${occasion.id}`
+    );
   };
 
   return (
