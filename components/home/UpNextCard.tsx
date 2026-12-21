@@ -214,6 +214,8 @@ function statusCopy(
       };
     case "none":
       return { title: "No ideas yet", detail: null };
+    case "reminders_off":
+      return { title: "Reminders off", detail: null };
     case "load_failed":
       return { title: "Ideas didn't load", detail: null };
     default:

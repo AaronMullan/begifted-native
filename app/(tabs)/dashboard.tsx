@@ -98,6 +98,7 @@ export default function Dashboard() {
       : null;
   // With no idea to show, the card reports the Gift Ideas list's own verdict
   // for an empty set, so the two screens never disagree.
+  const remindersEnabled = preferences?.occasion_reminders_enabled !== false;
   const leadIdeaStatus = openMoment
     ? homeIdeaStatus({
         occasion: openMoment,
@@ -105,11 +106,12 @@ export default function Dashboard() {
         emptyState: giftIdeasEmptyState({
           occasion: openMoment,
           leadDays: preferences?.notification_lead_days ?? DEFAULT_LEAD_DAYS,
-          remindersEnabled: preferences?.occasion_reminders_enabled !== false,
+          remindersEnabled,
           clientGenerating: false,
           loadFailed: false,
           now: occasionsUpdatedAt,
         }),
+        remindersEnabled,
       })
     : null;
   const message = dismissed

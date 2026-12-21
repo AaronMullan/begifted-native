@@ -233,19 +233,26 @@ describe("homeIdeaStatus", () => {
     const chosen = occasion("a", 7, { fulfilled_at: daysAgo(4) });
     expect(
       homeIdeaStatus({
+        remindersEnabled: true,
         occasion: chosen,
         ideas: undefined,
         emptyState: "empty",
       })
     ).toBe("chosen");
     expect(
-      homeIdeaStatus({ occasion: chosen, ideas: ready(3), emptyState: "empty" })
+      homeIdeaStatus({
+        remindersEnabled: true,
+        occasion: chosen,
+        ideas: ready(3),
+        emptyState: "empty",
+      })
     ).toBe("chosen");
   });
 
   it("says nothing until the ideas have loaded", () => {
     expect(
       homeIdeaStatus({
+        remindersEnabled: true,
         occasion: occasion("a", 7),
         ideas: undefined,
         emptyState: "scheduled",
@@ -258,6 +265,7 @@ describe("homeIdeaStatus", () => {
       emptyState: Parameters<typeof homeIdeaStatus>[0]["emptyState"]
     ) =>
       homeIdeaStatus({
+        remindersEnabled: true,
         occasion: occasion("a", 7),
         ideas: ready(0),
         emptyState,
@@ -270,9 +278,24 @@ describe("homeIdeaStatus", () => {
     expect(status("empty")).toBe("none");
   });
 
+  it("names reminders being off when that is why nothing is coming", () => {
+    const status = (
+      emptyState: Parameters<typeof homeIdeaStatus>[0]["emptyState"]
+    ) =>
+      homeIdeaStatus({
+        occasion: occasion("a", 7),
+        ideas: ready(0),
+        emptyState,
+        remindersEnabled: false,
+      });
+    expect(status("empty")).toBe("reminders_off");
+    expect(status("failed")).toBe("failed");
+  });
+
   it("reads a removed idea's pending replacement as on the way", () => {
     const status = (replacement: "pending" | "stalled") =>
       homeIdeaStatus({
+        remindersEnabled: true,
         occasion: occasion("a", 7),
         ideas: { ...ready(0), replacement },
         emptyState: "empty",
@@ -283,6 +306,7 @@ describe("homeIdeaStatus", () => {
   it("lets this year's run outrank a stalled gap from an older set", () => {
     expect(
       homeIdeaStatus({
+        remindersEnabled: true,
         occasion: occasion("a", 7),
         ideas: { ...ready(0), replacement: "stalled" },
         emptyState: "generating",
@@ -293,6 +317,7 @@ describe("homeIdeaStatus", () => {
   it("says so when the ideas could not be read", () => {
     expect(
       homeIdeaStatus({
+        remindersEnabled: true,
         occasion: occasion("a", 7),
         ideas: { ...ready(0), loadFailed: true },
         emptyState: "scheduled",
@@ -303,6 +328,7 @@ describe("homeIdeaStatus", () => {
   it("reports ready ideas whatever the last run said", () => {
     expect(
       homeIdeaStatus({
+        remindersEnabled: true,
         occasion: occasion("a", 7),
         ideas: ready(2),
         emptyState: "failed",
