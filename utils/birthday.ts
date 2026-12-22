@@ -521,6 +521,23 @@ export function birthYearFromAge(
 }
 
 /**
+ * Age in whole years on `today`, from a birthday that carries a year. Null
+ * for a birthday without a year, a range, or anything unparseable.
+ */
+export function ageFromBirthday(
+  birthday: string | null | undefined,
+  today: Date = new Date()
+): number | null {
+  const parts = parseBirthdayParts(birthday);
+  if (!parts || parts.year === null) return null;
+  const birthdayStillAhead =
+    today.getMonth() + 1 < parts.month ||
+    (today.getMonth() + 1 === parts.month && today.getDate() < parts.day);
+  const age = today.getFullYear() - parts.year - (birthdayStillAhead ? 1 : 0);
+  return age >= 0 ? age : null;
+}
+
+/**
  * True only when the person is certainly under 18. The year comes from the
  * birthday itself or, failing that, from birth_year. With a month and day the
  * age is exact; a range is read from its first day, the earliest they could
