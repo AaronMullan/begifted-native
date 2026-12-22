@@ -14,12 +14,18 @@ import {
 } from "../../utils/home-occasions";
 import MomentStack from "../../components/home/MomentStack";
 import SeeAllRow from "../../components/home/SeeAllRow";
-import HomeMessageCard from "../../components/home/HomeMessageCard";
+import HomeMessageCard, {
+  HomeFallbackMessageCard,
+} from "../../components/home/HomeMessageCard";
 import OnTheHorizonGrid from "../../components/home/OnTheHorizonGrid";
 import { useHomeIdeas } from "../../hooks/use-home-ideas";
 import { useHomeMessageDismissals } from "../../hooks/use-home-message-dismissals";
 import { useUserPreferences } from "../../hooks/use-user-preferences";
-import { homeIdeaStatus, pickHomeMessage } from "../../utils/home-message";
+import {
+  HOME_FALLBACK_MESSAGE,
+  homeIdeaStatus,
+  pickHomeMessage,
+} from "../../utils/home-message";
 import {
   DEFAULT_LEAD_DAYS,
   giftIdeasEmptyState,
@@ -67,12 +73,11 @@ export default function Dashboard() {
   // suggestion fetches.
   // A moment with a gift chosen shows no ideas on Home, so it takes no place
   // in the lookahead.
-  const ideas = useHomeIdeas(
-    [...stack, ...groups.horizon.filter((o) => !isFulfilledThisCycle(o))].slice(
-      0,
-      IDEAS_LOOKAHEAD
-    )
-  );
+  const ideaMoments = [
+    ...stack,
+    ...groups.horizon.filter((o) => !isFulfilledThisCycle(o)),
+  ].slice(0, IDEAS_LOOKAHEAD);
+  const ideas = useHomeIdeas(ideaMoments);
   // A moment that left the stack (removed, passed, pushed out by a sooner one)
   // must not reopen on its own if it comes back.
   if (openId && !stack.some((o) => o.id === openId)) setOpenId(null);
@@ -121,6 +126,10 @@ export default function Dashboard() {
         dismissed,
       })
     : null;
+  // The fallback waits until every moment that could have an update has been
+  // read, so it never shows for a beat and then gives way to a real one.
+  const showFallbackMessage =
+    !message && dismissed !== null && ideaMoments.every((o) => ideas.has(o.id));
 
   if (authLoading) {
     return (
@@ -228,9 +237,16 @@ export default function Dashboard() {
               />
             </View>
           )}
-          {message && (
+          {(message || showFallbackMessage) && (
             <View style={seeAll ? styles.messageAfterSeeAll : styles.message}>
-              <HomeMessageCard message={message} onOpen={dismiss} />
+              {message ? (
+                <HomeMessageCard message={message} onOpen={dismiss} />
+              ) : (
+                <HomeFallbackMessageCard
+                  title={HOME_FALLBACK_MESSAGE.title}
+                  support={HOME_FALLBACK_MESSAGE.support}
+                />
+              )}
             </View>
           )}
           {groups.horizon.length > 0 && (
