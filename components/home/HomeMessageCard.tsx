@@ -84,28 +84,46 @@ const HomeMessageCard: React.FC<HomeMessageCardProps> = ({
 type HomeFallbackMessageCardProps = {
   title: string;
   support: string;
+  /** Absent for a note with nowhere to go. */
+  onPress?: () => void;
 };
 
 /**
- * The same card with nothing to open: no chevron and no press target, so it
- * never reads as a link.
+ * The same card for a note that is not about a moment. With nothing to open
+ * it has no chevron and no press target, so it never reads as a link.
  */
 export const HomeFallbackMessageCard: React.FC<
   HomeFallbackMessageCardProps
-> = ({ title, support }) => (
-  <View
-    accessible
-    accessibilityRole="text"
-    accessibilityLabel={`${title} ${support}`}
-    style={styles.card}
-  >
-    <View style={[styles.bar, { backgroundColor: Colors.brand.gold }]} />
-    <View style={styles.text}>
-      <Text style={styles.title}>{title}</Text>
-      <Text style={styles.support}>{support}</Text>
+> = ({ title, support, onPress }) => {
+  const content = (
+    <>
+      <View style={[styles.bar, { backgroundColor: Colors.brand.gold }]} />
+      <View style={styles.text}>
+        <Text style={styles.title}>{onPress ? `${title} ›` : title}</Text>
+        <Text style={styles.support}>{support}</Text>
+      </View>
+    </>
+  );
+  return onPress ? (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${title} ${support}`}
+      style={styles.card}
+    >
+      {content}
+    </Pressable>
+  ) : (
+    <View
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={`${title} ${support}`}
+      style={styles.card}
+    >
+      {content}
     </View>
-  </View>
-);
+  );
+};
 
 function occasionLower(occasionType: string, recipientName: string): string {
   return formatOccasionTypeLower(

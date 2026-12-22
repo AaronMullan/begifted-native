@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { View, StyleSheet, ScrollView } from "react-native";
+import { useRouter } from "expo-router";
+import type { Href } from "expo-router";
 import { Text } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Colors } from "../../lib/colors";
@@ -21,11 +23,12 @@ import OnTheHorizonGrid from "../../components/home/OnTheHorizonGrid";
 import { useHomeIdeas } from "../../hooks/use-home-ideas";
 import { useHomeMessageDismissals } from "../../hooks/use-home-message-dismissals";
 import { useUserPreferences } from "../../hooks/use-user-preferences";
+import { homeIdeaStatus, pickHomeMessage } from "../../utils/home-message";
 import {
-  HOME_FALLBACK_MESSAGE,
-  homeIdeaStatus,
-  pickHomeMessage,
-} from "../../utils/home-message";
+  parseHomeFallbackCopy,
+  pickHomeFallback,
+} from "../../utils/home-fallback";
+import { useAppConfig } from "../../hooks/use-app-config";
 import {
   DEFAULT_LEAD_DAYS,
   giftIdeasEmptyState,
@@ -39,6 +42,7 @@ const IDEAS_LOOKAHEAD = 6;
 
 export default function Dashboard() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const navBottom = navClearance(insets.bottom);
   const {
@@ -52,6 +56,7 @@ export default function Dashboard() {
   const {
     data: occasionsData,
     isLoading: loadingOccasions,
+    isPending: occasionsPending,
     isError: occasionsFailed,
     isFetching: refetchingOccasions,
     refetch: refetchOccasions,
@@ -62,7 +67,9 @@ export default function Dashboard() {
   const isLoading = loadingRecipients || loadingOccasions;
   const groups = groupHomeOccasions(occasions);
 
-  const { data: preferences } = useUserPreferences();
+  const { data: preferences, isPending: preferencesPending } =
+    useUserPreferences();
+  const { data: appConfig, isPending: appConfigPending } = useAppConfig();
   const { dismissed, dismiss } = useHomeMessageDismissals();
   // The stack is the lead moment and the next ones in date order; whichever
   // was tapped open shows as the card, the soonest until one is.
@@ -126,18 +133,41 @@ export default function Dashboard() {
         dismissed,
       })
     : null;
-  // On launch the fallback waits for the first read of the moments a message
-  // could come from, so it doesn't show for a beat and then give way to a
-  // real one. After that it never hides: a later read (a new moment entering
-  // the lookahead, a retry on a bad connection) must not blank the area.
+  // On launch the fallback waits for the first read of everything that
+  // decides it (the moments a message could come from, the stack's ideas,
+  // preferences, stored wording), so it doesn't show for a beat and then give
+  // way to another. After that it never hides: a later read (a new moment
+  // entering the lookahead, a retry on a bad connection) must not blank the
+  // area.
+  // `isPending`, not `isLoading`: a query still disabled because the session
+  // hasn't resolved reads as not loading, and would open the gate on nothing.
   const messageSourcesRead =
-    !loadingOccasions &&
-    ideaMoments.filter((o) => !stack.includes(o)).every((o) => ideas.has(o.id));
+    !occasionsPending &&
+    !preferencesPending &&
+    !appConfigPending &&
+    ideaMoments.every((o) => ideas.has(o.id));
   const [fallbackReady, setFallbackReady] = useState(false);
   if (!fallbackReady && dismissed !== null && messageSourcesRead) {
     setFallbackReady(true);
   }
-  const showFallbackMessage = !message && fallbackReady;
+  const fallback =
+    !message && fallbackReady
+      ? pickHomeFallback({
+          copy: parseHomeFallbackCopy(appConfig?.home_messages),
+          recipients,
+          preferences,
+          // Unread moments or an unread set count as waiting: "caught up"
+          // must not be claimed on a guess.
+          decisionsWaiting:
+            occasionsData === undefined ||
+            ideaMoments.some((o) => {
+              if (isFulfilledThisCycle(o)) return false;
+              const set = ideas.get(o.id);
+              return !set || set.loadFailed || set.count > 0;
+            }),
+        })
+      : null;
+  const fallbackHref = fallback?.href;
 
   if (authLoading) {
     return (
@@ -245,15 +275,22 @@ export default function Dashboard() {
               />
             </View>
           )}
-          {(message || showFallbackMessage) && (
+          {(message || fallback) && (
             <View style={seeAll ? styles.messageAfterSeeAll : styles.message}>
               {message ? (
                 <HomeMessageCard message={message} onOpen={dismiss} />
               ) : (
-                <HomeFallbackMessageCard
-                  title={HOME_FALLBACK_MESSAGE.title}
-                  support={HOME_FALLBACK_MESSAGE.support}
-                />
+                fallback && (
+                  <HomeFallbackMessageCard
+                    title={fallback.title}
+                    support={fallback.support}
+                    onPress={
+                      fallbackHref
+                        ? () => router.push(fallbackHref as Href)
+                        : undefined
+                    }
+                  />
+                )
               )}
             </View>
           )}

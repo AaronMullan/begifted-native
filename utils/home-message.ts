@@ -199,13 +199,3 @@ export function pickHomeMessage({
   }
   return null;
 }
-
-/**
- * What the message area says when no moment has an update: it is never left
- * blank. Informational only, so it opens nothing.
- */
-export const HOME_FALLBACK_MESSAGE = {
-  title: "Make it even more personal.",
-  support:
-    "Tell BeGifted a little more about someone whenever you think of it.",
-};
