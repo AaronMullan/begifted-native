@@ -40,6 +40,14 @@ const OnboardingChat: React.FC<OnboardingChatProps> = ({
   const scrollRef = useRef<ScrollView>(null);
   const canSend = draft.trim().length > 0 && !isLoading;
 
+  // The viewport resizes on its own when the keyboard or the footer does (the
+  // input remounting after a send, "Looks right" arriving), and a scroll
+  // measured against the old viewport stops short of the newest message. So
+  // the chat follows both its content and its own height.
+  function scrollToLatest() {
+    scrollRef.current?.scrollToEnd({ animated: true });
+  }
+
   function send() {
     if (!canSend) return;
     onSend(draft);
@@ -55,9 +63,8 @@ const OnboardingChat: React.FC<OnboardingChatProps> = ({
         contentContainerStyle={styles.chat}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
-        onContentSizeChange={() =>
-          scrollRef.current?.scrollToEnd({ animated: true })
-        }
+        onContentSizeChange={scrollToLatest}
+        onLayout={scrollToLatest}
       >
         {messages.map((message) =>
           message.role === "assistant" ? (
