@@ -68,6 +68,93 @@ describe("onboardingSummaryLine", () => {
   });
 });
 
+describe("moments beyond the birthday", () => {
+  beforeEach(() => {
+    jest.useFakeTimers().setSystemTime(new Date(2026, 11, 1));
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  const frankie = {
+    name: "Frankie Bennett",
+    relationship_type: "daughter",
+    birthday: "--04-08",
+    occasions: [
+      { occasion_type: "birthday", date: "2027-04-08" },
+      { occasion_type: "christmas", date: null },
+    ],
+  };
+
+  it("lists every moment the save writes", () => {
+    expect(onboardingSummaryLine(frankie)).toBe(
+      "Frankie Bennett · daughter · birthday Apr 8 · Christmas Dec 25"
+    );
+  });
+
+  it("lists a moment said twice once, and an undated one by name", () => {
+    expect(
+      onboardingSummaryLine({
+        name: "Julian",
+        occasions: [
+          { occasion_type: "anniversary", date: "2027-01-03" },
+          { occasion_type: "julian_anniversary", date: "2027-01-03" },
+          { occasion_type: "graduation", date: null },
+        ],
+      })
+    ).toBe("Julian · anniversary Jan 3 · graduation");
+  });
+
+  it("names the sooner moment when it comes before the birthday", () => {
+    expect(onboardingNextMoment(frankie)).toEqual({
+      dateLabel: "Dec 25",
+      eventLabel: "Christmas",
+    });
+  });
+
+  it("keeps a birthday that extraction gave a future year", () => {
+    const data = {
+      name: "Frankie",
+      birthday: "2027-04-08",
+      occasions: [{ occasion_type: "birthday", date: "2027-04-08" }],
+    };
+    expect(onboardingSummaryLine(data)).toBe("Frankie · birthday Apr 8");
+    expect(onboardingNextMoment(data)).toEqual({
+      dateLabel: "Apr 8",
+      eventLabel: "Frankie's birthday",
+    });
+  });
+
+  it("keeps a birthday that arrives only as a name-prefixed moment", () => {
+    const data = {
+      name: "Frankie",
+      occasions: [{ occasion_type: "frankie_birthday", date: "2027-04-08" }],
+    };
+    expect(onboardingSummaryLine(data)).toBe("Frankie · birthday Apr 8");
+    expect(onboardingNextMoment(data)).toEqual({
+      dateLabel: "Apr 8",
+      eventLabel: "Frankie's birthday",
+    });
+  });
+
+  it("orders an anniversary by its next occurrence, whatever its year", () => {
+    expect(
+      onboardingNextMoment({
+        name: "Julian",
+        birthday: "--04-08",
+        occasions: [{ occasion_type: "anniversary", date: "2028-02-10" }],
+      })
+    ).toEqual({ dateLabel: "Feb 10", eventLabel: "Julian's anniversary" });
+  });
+
+  it("names the birthday when it comes first", () => {
+    expect(onboardingNextMoment({ ...frankie, birthday: "--12-10" })).toEqual({
+      dateLabel: "Dec 10",
+      eventLabel: "Frankie's birthday",
+    });
+  });
+});
+
 describe("onboardingNextMoment", () => {
   it("uses the birthday when there is one", () => {
     expect(
