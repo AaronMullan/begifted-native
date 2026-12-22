@@ -126,10 +126,18 @@ export default function Dashboard() {
         dismissed,
       })
     : null;
-  // The fallback waits until every moment that could have an update has been
-  // read, so it never shows for a beat and then gives way to a real one.
-  const showFallbackMessage =
-    !message && dismissed !== null && ideaMoments.every((o) => ideas.has(o.id));
+  // On launch the fallback waits for the first read of the moments a message
+  // could come from, so it doesn't show for a beat and then give way to a
+  // real one. After that it never hides: a later read (a new moment entering
+  // the lookahead, a retry on a bad connection) must not blank the area.
+  const messageSourcesRead =
+    !loadingOccasions &&
+    ideaMoments.filter((o) => !stack.includes(o)).every((o) => ideas.has(o.id));
+  const [fallbackReady, setFallbackReady] = useState(false);
+  if (!fallbackReady && dismissed !== null && messageSourcesRead) {
+    setFallbackReady(true);
+  }
+  const showFallbackMessage = !message && fallbackReady;
 
   if (authLoading) {
     return (
