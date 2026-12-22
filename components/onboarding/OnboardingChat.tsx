@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import type { NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 import { Button, Text, TextInput } from "react-native-paper";
 import { MaterialIcons } from "@expo/vector-icons";
 import BrandMark from "../BrandMark";
@@ -22,6 +23,9 @@ type OnboardingChatProps = {
   maxLength?: number;
 };
 
+// Within this of the end, the user counts as reading the newest message.
+const FOLLOW_THRESHOLD = 40;
+
 const OnboardingChat: React.FC<OnboardingChatProps> = ({
   messages,
   isLoading,
@@ -40,6 +44,35 @@ const OnboardingChat: React.FC<OnboardingChatProps> = ({
   const scrollRef = useRef<ScrollView>(null);
   const canSend = draft.trim().length > 0 && !isLoading;
 
+  // False only while the user has scrolled back to reread, so a resize
+  // doesn't pull them away from what they were reading.
+  const followsLatest = useRef(true);
+
+  function scrollToLatest() {
+    scrollRef.current?.scrollToEnd({ animated: true });
+  }
+
+  function onNewContent() {
+    followsLatest.current = true;
+    scrollToLatest();
+  }
+
+  // The viewport resizes on its own when the keyboard or the footer does (the
+  // input remounting after a send, "Looks right" arriving), and a scroll
+  // measured against the old viewport stops short of the newest message.
+  function onViewportResize() {
+    if (followsLatest.current) scrollToLatest();
+  }
+
+  // Read only when a drag or its momentum ends: scroll events also fire
+  // mid-resize, when the distance to the end says nothing about intent.
+  function onUserScrollEnd(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+    const distanceFromEnd =
+      contentSize.height - layoutMeasurement.height - contentOffset.y;
+    followsLatest.current = distanceFromEnd <= FOLLOW_THRESHOLD;
+  }
+
   function send() {
     if (!canSend) return;
     onSend(draft);
@@ -55,9 +88,10 @@ const OnboardingChat: React.FC<OnboardingChatProps> = ({
         contentContainerStyle={styles.chat}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
-        onContentSizeChange={() =>
-          scrollRef.current?.scrollToEnd({ animated: true })
-        }
+        onContentSizeChange={onNewContent}
+        onLayout={onViewportResize}
+        onScrollEndDrag={onUserScrollEnd}
+        onMomentumScrollEnd={onUserScrollEnd}
       >
         {messages.map((message) =>
           message.role === "assistant" ? (
