@@ -56,6 +56,7 @@ export default function Dashboard() {
   const {
     data: occasionsData,
     isLoading: loadingOccasions,
+    isPending: occasionsPending,
     isError: occasionsFailed,
     isFetching: refetchingOccasions,
     refetch: refetchOccasions,
@@ -66,9 +67,9 @@ export default function Dashboard() {
   const isLoading = loadingRecipients || loadingOccasions;
   const groups = groupHomeOccasions(occasions);
 
-  const { data: preferences, isLoading: loadingPreferences } =
+  const { data: preferences, isPending: preferencesPending } =
     useUserPreferences();
-  const { data: appConfig, isLoading: loadingAppConfig } = useAppConfig();
+  const { data: appConfig, isPending: appConfigPending } = useAppConfig();
   const { dismissed, dismiss } = useHomeMessageDismissals();
   // The stack is the lead moment and the next ones in date order; whichever
   // was tapped open shows as the card, the soonest until one is.
@@ -138,10 +139,12 @@ export default function Dashboard() {
   // way to another. After that it never hides: a later read (a new moment
   // entering the lookahead, a retry on a bad connection) must not blank the
   // area.
+  // `isPending`, not `isLoading`: a query still disabled because the session
+  // hasn't resolved reads as not loading, and would open the gate on nothing.
   const messageSourcesRead =
-    !loadingOccasions &&
-    !loadingPreferences &&
-    !loadingAppConfig &&
+    !occasionsPending &&
+    !preferencesPending &&
+    !appConfigPending &&
     ideaMoments.every((o) => ideas.has(o.id));
   const [fallbackReady, setFallbackReady] = useState(false);
   if (!fallbackReady && dismissed !== null && messageSourcesRead) {
@@ -153,13 +156,15 @@ export default function Dashboard() {
           copy: parseHomeFallbackCopy(appConfig?.home_messages),
           recipients,
           preferences,
-          // An unread set counts as waiting: "caught up" must not be claimed
-          // on a guess.
-          decisionsWaiting: ideaMoments.some((o) => {
-            if (isFulfilledThisCycle(o)) return false;
-            const set = ideas.get(o.id);
-            return !set || set.loadFailed || set.count > 0;
-          }),
+          // Unread moments or an unread set count as waiting: "caught up"
+          // must not be claimed on a guess.
+          decisionsWaiting:
+            occasionsData === undefined ||
+            ideaMoments.some((o) => {
+              if (isFulfilledThisCycle(o)) return false;
+              const set = ideas.get(o.id);
+              return !set || set.loadFailed || set.count > 0;
+            }),
         })
       : null;
   const fallbackHref = fallback?.href;
