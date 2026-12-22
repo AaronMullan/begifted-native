@@ -68,6 +68,7 @@ import {
   birthdayRangeContains,
 } from "../../../utils/birthday";
 import { sanitizeExtractedOccasionDate } from "../../../utils/occasion-dates";
+import { isAnnualOccasionType } from "../../../utils/occasion-recurrence";
 import { reconcileInterests } from "../../../utils/interests";
 import {
   describeAvoidAdditions,
@@ -120,6 +121,7 @@ async function persistUpdateChatOccasions(
         recipient_id: recipientId,
         date: o.date,
         occasion_type: o.occasion_type || "custom",
+        is_annual: isAnnualOccasionType(o.occasion_type ?? ""),
       }))
       .filter((o) => {
         const key = occasionKey(o.date, o.occasion_type);
@@ -493,7 +495,7 @@ export default function RecipientEditPage() {
           // otherwise, so every moment added here lands dated.
           date,
           occasionType: slugifyOccasionName(momentName),
-          isAnnual: true,
+          isAnnual: isAnnualOccasionType(momentName),
         },
         {
           // Failures surface via the shared mutation handler's snackbar.

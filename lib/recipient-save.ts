@@ -18,6 +18,7 @@ import {
   sanitizeExtractedOccasionDate,
 } from "../utils/occasion-dates";
 import { mergeAvoidList } from "../utils/avoid-list";
+import { isAnnualOccasionType } from "../utils/occasion-recurrence";
 import type { ExtractedData } from "../hooks/use-conversation-flow";
 import { SAFETY_DECLINED_FALLBACK_MESSAGE } from "../hooks/use-conversation-flow";
 
@@ -185,6 +186,10 @@ export async function insertRecipientWithOccasions(
           ? getNextAnnualOccurrence(occasion.date)
           : occasion.date,
       occasion_type: occasion.occasion_type || "custom",
+      // Nothing in the conversation asks whether a moment repeats, and the
+      // column defaults to yearly, which would bring a retirement back
+      // every year.
+      is_annual: isAnnualOccasionType(occasion.occasion_type ?? ""),
     }));
 
     const { error: occasionsError } = await supabase

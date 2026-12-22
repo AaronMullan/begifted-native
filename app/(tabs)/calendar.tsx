@@ -45,6 +45,7 @@ import {
   formatOccasionType,
   stripRecipientName,
 } from "../../utils/home-occasions";
+import { isAnnualOccasionType } from "../../utils/occasion-recurrence";
 import { buildPickerPeople } from "../../utils/picker-people";
 import { recommendedMomentsFor } from "../../utils/recommended-moments";
 import { isKnownMinor } from "../../utils/birthday";
@@ -290,7 +291,7 @@ export default function Calendar() {
           recipientId: momentPerson.id,
           date: dayKey(selectedDate),
           occasionType: momentName.toLowerCase(),
-          isAnnual: true,
+          isAnnual: isAnnualOccasionType(momentName),
         },
         {
           // Failures surface via the shared mutation handler's snackbar.
