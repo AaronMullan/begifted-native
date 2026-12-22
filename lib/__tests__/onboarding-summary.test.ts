@@ -106,6 +106,12 @@ describe("moments beyond the birthday", () => {
     );
   });
 
+  it("shows no age for a bare birth year", () => {
+    expect(
+      onboardingSummaryLine({ name: "Peter", birthday: "1984", age: 40 })
+    ).toBe("Peter");
+  });
+
   it("keeps a stated age when no birth year is known", () => {
     expect(onboardingSummaryLine({ name: "Sam", age: 47 })).toBe(
       "Sam · 47 years old"
