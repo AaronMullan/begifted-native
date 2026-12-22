@@ -1,23 +1,20 @@
 /**
- * Occasion types that happen once. Matched as whole words inside the type,
- * which is free-form ("marcus_retirement_party", "Housewarming").
+ * Occasion types that happen once and are not themselves remembered yearly.
+ * A wedding, engagement or baptism is left out on purpose: people give
+ * those with a past date and mean the yearly remembrance. Matched anywhere
+ * in the type with separators dropped, because types are free-form
+ * ("marcus_retirement_party", "House warming", "quincea_era").
  */
-const ONE_TIME_WORDS = [
+const ONE_TIME_MARKERS = [
   "retirement",
   "housewarming",
   "graduation",
-  "wedding",
-  "engagement",
   "shower",
   "promotion",
   "farewell",
-  "baptism",
-  "christening",
-  "confirmation",
-  "communion",
+  "goingaway",
   "mitzvah",
-  "quinceanera",
-  "quinceañera",
+  "quincea",
 ];
 
 /**
@@ -25,14 +22,12 @@ const ONE_TIME_WORDS = [
  * yearly. Yearly is the default, and only a type that names a one-off event
  * is one-time: a moment wrongly left yearly shows up again where the user can
  * change it, while a holiday wrongly made one-time would pass and never come
- * back. The anniversary of a one-off ("wedding anniversary") is yearly.
+ * back.
  */
 export function isAnnualOccasionType(occasionType: string): boolean {
-  const words = occasionType
-    .trim()
-    .toLowerCase()
-    .split(/[^\p{L}]+/u)
-    .filter(Boolean);
-  if (words.includes("anniversary") || words.includes("birthday")) return true;
-  return !words.some((word) => ONE_TIME_WORDS.includes(word));
+  const letters = occasionType.toLowerCase().replace(/[^\p{L}]/gu, "");
+  if (letters.includes("anniversar") || letters.includes("birthday")) {
+    return true;
+  }
+  return !ONE_TIME_MARKERS.some((marker) => letters.includes(marker));
 }
