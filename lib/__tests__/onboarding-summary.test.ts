@@ -112,6 +112,41 @@ describe("moments beyond the birthday", () => {
     });
   });
 
+  it("keeps a birthday that extraction gave a future year", () => {
+    const data = {
+      name: "Frankie",
+      birthday: "2027-04-08",
+      occasions: [{ occasion_type: "birthday", date: "2027-04-08" }],
+    };
+    expect(onboardingSummaryLine(data)).toBe("Frankie · birthday Apr 8");
+    expect(onboardingNextMoment(data)).toEqual({
+      dateLabel: "Apr 8",
+      eventLabel: "Frankie's birthday",
+    });
+  });
+
+  it("keeps a birthday that arrives only as a name-prefixed moment", () => {
+    const data = {
+      name: "Frankie",
+      occasions: [{ occasion_type: "frankie_birthday", date: "2027-04-08" }],
+    };
+    expect(onboardingSummaryLine(data)).toBe("Frankie · birthday Apr 8");
+    expect(onboardingNextMoment(data)).toEqual({
+      dateLabel: "Apr 8",
+      eventLabel: "Frankie's birthday",
+    });
+  });
+
+  it("orders an anniversary by its next occurrence, whatever its year", () => {
+    expect(
+      onboardingNextMoment({
+        name: "Julian",
+        birthday: "--04-08",
+        occasions: [{ occasion_type: "anniversary", date: "2028-02-10" }],
+      })
+    ).toEqual({ dateLabel: "Feb 10", eventLabel: "Julian's anniversary" });
+  });
+
   it("names the birthday when it comes first", () => {
     expect(onboardingNextMoment({ ...frankie, birthday: "--12-10" })).toEqual({
       dateLabel: "Dec 10",

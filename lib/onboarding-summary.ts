@@ -6,6 +6,7 @@ import {
 } from "../utils/birthday";
 import {
   formatOccasionDate,
+  getNextAnnualOccurrence,
   nextBirthdayOccurrence,
   sanitizeExtractedOccasionDate,
 } from "../utils/occasion-dates";
@@ -64,33 +65,55 @@ function cleanList(items: string[] | undefined): string[] {
   return (items ?? []).map((item) => item.trim()).filter(Boolean);
 }
 
-type OtherMoment = {
+type SavedMoment = {
   /** The occasion type without a leading copy of the person's name. */
   type: string;
-  /** Next date as the save writes it; null when the moment is undated. */
+  /** The date the save writes; null when the moment is undated. */
   next: string | null;
+  /** How the date reads: "Sep 2", or a range for an approximate birthday. */
+  dateLabel: string | null;
 };
 
+const ANNUAL_TYPES = new Set(["birthday", "anniversary"]);
+
+function shortDate(date: string): string {
+  return formatOccasionDate(date, { month: "short" });
+}
+
 /**
- * The moments the save writes besides the birthday, which it rebuilds from
- * the birthday field: every other extracted occasion, dated the way the save
- * dates it. A moment said twice is listed once.
+ * The moments the save writes, dated the way it dates them, birthday first.
+ * The save rebuilds the birthday row from the birthday field whenever that
+ * field has a usable month and day, replacing any extracted "birthday" row,
+ * and moves birthdays and anniversaries to their next occurrence whatever
+ * year extraction gave them. A moment said twice is listed once.
  */
-function otherMoments(data: ExtractedData): OtherMoment[] {
+function savedMoments(data: ExtractedData): SavedMoment[] {
   const firstName = data.name?.trim().split(/\s+/)[0] ?? "";
-  const seen = new Set<string>();
-  const moments: OtherMoment[] = [];
+  const moments: SavedMoment[] = [];
+  const birthdayNext = nextBirthdayOccurrence(data.birthday);
+  if (birthdayNext) {
+    moments.push({
+      type: "birthday",
+      next: birthdayNext,
+      dateLabel: shortBirthday(data.birthday) ?? shortDate(birthdayNext),
+    });
+  }
   for (const occasion of data.occasions ?? []) {
-    const type = stripRecipientName(occasion.occasion_type ?? "", firstName);
-    if (!type.trim() || type.trim().toLowerCase() === "birthday") continue;
-    const next = sanitizeExtractedOccasionDate(
-      occasion.occasion_type,
-      occasion.date
+    const rawType = occasion.occasion_type ?? "";
+    if (birthdayNext && rawType === "birthday") continue;
+    const type = stripRecipientName(rawType, firstName).trim();
+    if (!type) continue;
+    const sanitized = sanitizeExtractedOccasionDate(rawType, occasion.date);
+    const next =
+      sanitized && ANNUAL_TYPES.has(rawType)
+        ? getNextAnnualOccurrence(sanitized)
+        : sanitized;
+    const duplicate = moments.some(
+      (moment) =>
+        moment.type.toLowerCase() === type.toLowerCase() && moment.next === next
     );
-    const key = `${type.trim().toLowerCase()}|${next ?? ""}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    moments.push({ type, next });
+    if (duplicate) continue;
+    moments.push({ type, next, dateLabel: next ? shortDate(next) : null });
   }
   return moments;
 }
@@ -107,19 +130,19 @@ export function onboardingSummaryLine(data: ExtractedData): string {
   if (data.relationship_type?.trim()) {
     parts.push(data.relationship_type.trim().toLowerCase());
   }
-  const birthday = shortBirthday(data.birthday);
-  if (birthday) parts.push(`birthday ${birthday}`);
+  const momentPart = (moment: SavedMoment) => {
+    const label = formatOccasionTypeLower(moment.type);
+    return moment.dateLabel ? `${label} ${moment.dateLabel}` : label;
+  };
+  const moments = savedMoments(data);
+  const isBirthday = (moment: SavedMoment) =>
+    moment.type.toLowerCase() === "birthday";
+  // The birthday sits beside the age, as the design's card has it.
+  parts.push(...moments.filter(isBirthday).map(momentPart));
   if (typeof data.age === "number" && data.age > 0) {
     parts.push(`${data.age} years old`);
   }
-  for (const moment of otherMoments(data)) {
-    const label = formatOccasionTypeLower(moment.type);
-    parts.push(
-      moment.next
-        ? `${label} ${formatOccasionDate(moment.next, { month: "short" })}`
-        : label
-    );
-  }
+  parts.push(...moments.filter((m) => !isBirthday(m)).map(momentPart));
   const interests = cleanList(data.interests);
   if (interests.length > 0) parts.push(interests.join(", "));
   const owns = cleanList(data.already_owns);
@@ -141,43 +164,30 @@ export type OnboardingNextMoment = {
 const PERSONAL_OCCASIONS = new Set(["birthday", "anniversary"]);
 
 /**
- * The moment the "What happens next" timeline names: the soonest of the
- * birthday and the other dated moments. A birthday known only as a range has
- * no date to compare and is named when nothing else is dated. Null when
- * nothing is dated.
+ * The moment the "What happens next" timeline names: the soonest dated moment
+ * the save writes. Null when nothing is dated.
  */
 export function onboardingNextMoment(
   data: ExtractedData
 ): OnboardingNextMoment | null {
   // "Ideas before Zed's birthday", not "Zed Testperson's".
   const name = data.name?.trim().split(/\s+/)[0] ?? "";
-  const birthday = shortBirthday(data.birthday);
-  const birthdayMoment: OnboardingNextMoment | null = birthday
-    ? { dateLabel: birthday, eventLabel: `${possessive(name)} birthday` }
-    : null;
-  const birthdayNext = birthdayMoment
-    ? nextBirthdayOccurrence(data.birthday)
-    : null;
-
-  const soonest = otherMoments(data)
-    .filter((moment): moment is OtherMoment & { next: string } =>
-      Boolean(moment.next)
-    )
-    .sort((a, b) => a.next.localeCompare(b.next))[0];
-  if (!soonest) return birthdayMoment;
-  // On the same day the birthday leads: it is the one about them.
-  if (birthdayNext && birthdayNext <= soonest.next) return birthdayMoment;
-  return otherMomentLabel(soonest, name);
-}
-
-function otherMomentLabel(
-  moment: OtherMoment & { next: string },
-  name: string
-): OnboardingNextMoment {
+  let soonest: (SavedMoment & { next: string; dateLabel: string }) | null =
+    null;
+  for (const moment of savedMoments(data)) {
+    if (!moment.next || !moment.dateLabel) continue;
+    // Strictly sooner: on a shared day the earlier entry stays, and the
+    // birthday is listed first.
+    if (!soonest || moment.next < soonest.next) {
+      soonest = { ...moment, next: moment.next, dateLabel: moment.dateLabel };
+    }
+  }
+  if (!soonest) return null;
+  const type = soonest.type.toLowerCase();
   return {
-    dateLabel: formatOccasionDate(moment.next, { month: "short" }),
-    eventLabel: PERSONAL_OCCASIONS.has(moment.type)
-      ? `${possessive(name)} ${moment.type}`
-      : formatOccasionType(moment.type),
+    dateLabel: soonest.dateLabel,
+    eventLabel: PERSONAL_OCCASIONS.has(type)
+      ? `${possessive(name)} ${type}`
+      : formatOccasionType(soonest.type),
   };
 }
