@@ -81,6 +81,32 @@ const HomeMessageCard: React.FC<HomeMessageCardProps> = ({
   );
 };
 
+type HomeFallbackMessageCardProps = {
+  title: string;
+  support: string;
+};
+
+/**
+ * The same card with nothing to open: no chevron and no press target, so it
+ * never reads as a link.
+ */
+export const HomeFallbackMessageCard: React.FC<
+  HomeFallbackMessageCardProps
+> = ({ title, support }) => (
+  <View
+    accessible
+    accessibilityRole="text"
+    accessibilityLabel={`${title} ${support}`}
+    style={styles.card}
+  >
+    <View style={[styles.bar, { backgroundColor: Colors.brand.gold }]} />
+    <View style={styles.text}>
+      <Text style={styles.title}>{title}</Text>
+      <Text style={styles.support}>{support}</Text>
+    </View>
+  </View>
+);
+
 function occasionLower(occasionType: string, recipientName: string): string {
   return formatOccasionTypeLower(
     stripRecipientName(occasionType, recipientName)

@@ -14,12 +14,18 @@ import {
 } from "../../utils/home-occasions";
 import MomentStack from "../../components/home/MomentStack";
 import SeeAllRow from "../../components/home/SeeAllRow";
-import HomeMessageCard from "../../components/home/HomeMessageCard";
+import HomeMessageCard, {
+  HomeFallbackMessageCard,
+} from "../../components/home/HomeMessageCard";
 import OnTheHorizonGrid from "../../components/home/OnTheHorizonGrid";
 import { useHomeIdeas } from "../../hooks/use-home-ideas";
 import { useHomeMessageDismissals } from "../../hooks/use-home-message-dismissals";
 import { useUserPreferences } from "../../hooks/use-user-preferences";
-import { homeIdeaStatus, pickHomeMessage } from "../../utils/home-message";
+import {
+  HOME_FALLBACK_MESSAGE,
+  homeIdeaStatus,
+  pickHomeMessage,
+} from "../../utils/home-message";
 import {
   DEFAULT_LEAD_DAYS,
   giftIdeasEmptyState,
@@ -67,12 +73,11 @@ export default function Dashboard() {
   // suggestion fetches.
   // A moment with a gift chosen shows no ideas on Home, so it takes no place
   // in the lookahead.
-  const ideas = useHomeIdeas(
-    [...stack, ...groups.horizon.filter((o) => !isFulfilledThisCycle(o))].slice(
-      0,
-      IDEAS_LOOKAHEAD
-    )
-  );
+  const ideaMoments = [
+    ...stack,
+    ...groups.horizon.filter((o) => !isFulfilledThisCycle(o)),
+  ].slice(0, IDEAS_LOOKAHEAD);
+  const ideas = useHomeIdeas(ideaMoments);
   // A moment that left the stack (removed, passed, pushed out by a sooner one)
   // must not reopen on its own if it comes back.
   if (openId && !stack.some((o) => o.id === openId)) setOpenId(null);
@@ -121,6 +126,18 @@ export default function Dashboard() {
         dismissed,
       })
     : null;
+  // On launch the fallback waits for the first read of the moments a message
+  // could come from, so it doesn't show for a beat and then give way to a
+  // real one. After that it never hides: a later read (a new moment entering
+  // the lookahead, a retry on a bad connection) must not blank the area.
+  const messageSourcesRead =
+    !loadingOccasions &&
+    ideaMoments.filter((o) => !stack.includes(o)).every((o) => ideas.has(o.id));
+  const [fallbackReady, setFallbackReady] = useState(false);
+  if (!fallbackReady && dismissed !== null && messageSourcesRead) {
+    setFallbackReady(true);
+  }
+  const showFallbackMessage = !message && fallbackReady;
 
   if (authLoading) {
     return (
@@ -228,9 +245,16 @@ export default function Dashboard() {
               />
             </View>
           )}
-          {message && (
+          {(message || showFallbackMessage) && (
             <View style={seeAll ? styles.messageAfterSeeAll : styles.message}>
-              <HomeMessageCard message={message} onOpen={dismiss} />
+              {message ? (
+                <HomeMessageCard message={message} onOpen={dismiss} />
+              ) : (
+                <HomeFallbackMessageCard
+                  title={HOME_FALLBACK_MESSAGE.title}
+                  support={HOME_FALLBACK_MESSAGE.support}
+                />
+              )}
             </View>
           )}
           {groups.horizon.length > 0 && (
