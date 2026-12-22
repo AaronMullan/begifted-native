@@ -245,6 +245,9 @@ export interface AppConfig {
   ai_provider: "openai" | "anthropic" | "google";
   ai_model: string;
   whats_new: WhatsNewContent | null;
+  /** Stored wording for Home's fallback notes; read it through
+   * `parseHomeFallbackCopy`, never directly. */
+  home_messages?: unknown;
   updated_at: string;
   updated_by: string | null;
 }
