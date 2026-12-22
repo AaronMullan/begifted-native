@@ -92,6 +92,32 @@ describe("moments beyond the birthday", () => {
     );
   });
 
+  it("takes the age from a birthday with a year, not from extraction", () => {
+    const peter = { name: "Peter", birthday: "1984-01-05", age: 40 };
+    expect(onboardingSummaryLine(peter)).toBe(
+      "Peter · birthday Jan 5 · 42 years old"
+    );
+    // Already had this year's birthday.
+    expect(
+      onboardingSummaryLine({ name: "Ada", birthday: "1984-11-30", age: 40 })
+    ).toBe("Ada · birthday Nov 30 · 42 years old");
+    expect(onboardingSummaryLine({ name: "Ada", birthday: "1984-12-02" })).toBe(
+      "Ada · birthday Dec 2 · 41 years old"
+    );
+  });
+
+  it("keeps a stated age when no birth year is known", () => {
+    expect(onboardingSummaryLine({ name: "Sam", age: 47 })).toBe(
+      "Sam · 47 years old"
+    );
+    expect(
+      onboardingSummaryLine({ name: "Sam", birthday: "--04-08", age: 47 })
+    ).toBe("Sam · birthday Apr 8 · 47 years old");
+    expect(onboardingSummaryLine({ name: "Sam", birthday: "--04-08" })).toBe(
+      "Sam · birthday Apr 8"
+    );
+  });
+
   it("lists a moment said twice once, and an undated one by name", () => {
     expect(
       onboardingSummaryLine({

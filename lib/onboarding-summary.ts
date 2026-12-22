@@ -1,5 +1,7 @@
 import type { ExtractedData } from "../hooks/use-conversation-flow";
 import {
+  ageFromBirthday,
+  birthdayHasYear,
   formatBirthdayDisplay,
   parseBirthdayParts,
   parseBirthdayRange,
@@ -139,8 +141,14 @@ export function onboardingSummaryLine(data: ExtractedData): string {
     moment.type.toLowerCase() === "birthday";
   // The birthday sits beside the age, as the design's card has it.
   parts.push(...moments.filter(isBirthday).map(momentPart));
-  if (typeof data.age === "number" && data.age > 0) {
-    parts.push(`${data.age} years old`);
+  // Extraction returns an age even beside a full birth date, and its
+  // arithmetic is unreliable; the date is what the user said. Its age stands
+  // only when no birth year came with the birthday.
+  const age = birthdayHasYear(data.birthday)
+    ? ageFromBirthday(data.birthday)
+    : data.age;
+  if (typeof age === "number" && age > 0) {
+    parts.push(`${age} years old`);
   }
   parts.push(...moments.filter((m) => !isBirthday(m)).map(momentPart));
   const interests = cleanList(data.interests);
