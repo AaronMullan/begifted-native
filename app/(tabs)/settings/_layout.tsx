@@ -12,7 +12,17 @@ export default function SettingsLayout() {
           animation: "none",
           contentStyle: { backgroundColor: "transparent" },
         }}
-      />
+      >
+        {/* Opened from Home, About You's back button returns to Home; the
+            swipe would pop to the Settings list beneath instead. */}
+        <Stack.Screen
+          name="gifting"
+          options={({ route }) => ({
+            gestureEnabled:
+              (route.params as { from?: string } | undefined)?.from !== "home",
+          })}
+        />
+      </Stack>
     </View>
   );
 }

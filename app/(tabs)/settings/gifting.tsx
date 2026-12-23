@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -50,6 +50,16 @@ export default function AboutYou() {
   } = useUserPreferences();
   const queryClient = useQueryClient();
   const router = useRouter();
+  const { from } = useLocalSearchParams<{ from?: string }>();
+  const openedFromHome = from === "home";
+
+  // Opened from Home, this screen still sits in the Settings stack, so a
+  // plain back pops to the Settings list whenever that is mounted beneath.
+  // Pop first so Settings is not left on this screen, then return to Home.
+  const goBack = () => {
+    router.back();
+    if (openedFromHome) router.navigate("/dashboard");
+  };
 
   const sheetRef = useRef<BottomSheetModal>(null);
   // dismiss() on a sheet the user already swiped away poisons the next
@@ -202,7 +212,7 @@ export default function AboutYou() {
               icon="chevron-left"
               size={20}
               iconColor={Colors.brand.darkTeal}
-              onPress={() => router.back()}
+              onPress={goBack}
               style={styles.backButton}
             />
             <Text style={styles.title}>About You</Text>
