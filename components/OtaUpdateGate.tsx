@@ -108,8 +108,7 @@ const OtaUpdateGate: React.FC<Props> = ({ splashDone }) => {
   // the restart is then the only way to the fix without a force-quit.
   const pathname = usePathname();
   const renderCrashed = useRenderCrashed();
-  const updateHeld =
-    !renderCrashed && (isPreHomeRoute(pathname) || pushIntroVisible);
+  const updateHeld = !renderCrashed && isPreHomeRoute(pathname);
   // The opening ends by closing the explainer and replacing the route in the
   // same tick. iOS drops a modal presented while another is still fading out,
   // and nothing would present the card again, so it waits out that fade.
