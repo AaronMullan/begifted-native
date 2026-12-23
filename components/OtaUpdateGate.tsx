@@ -11,12 +11,13 @@ import {
 import { Button, Text } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Updates from "expo-updates";
-import { useRouter } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import { useAppConfig } from "../hooks/use-app-config";
 import { useInvitesAnnouncement } from "../hooks/use-invites-announcement";
 import { usePushIntroVisible } from "../lib/push-intro-visibility";
 import type { WhatsNewSection } from "../lib/api";
 import { Colors } from "../lib/colors";
+import { isPreHomeRoute } from "../lib/pre-home-route";
 import { Typography } from "../lib/typography";
 
 // Chip fill pixel-sampled from the What's New mock (no palette token binds to
@@ -91,6 +92,11 @@ const OtaUpdateGate: React.FC<Props> = ({ splashDone }) => {
   // the update, and the card keeps rendering through its fade-out.
   const [updateOffered, setUpdateOffered] = useState(false);
   const router = useRouter();
+  // A fresh install downloads any published update during its first minutes,
+  // which are spent in signup and the opening conversation. The card and its
+  // restart wait until the person is inside the app; the downloaded update
+  // runs on the next cold start either way.
+  const heldForOpening = isPreHomeRoute(usePathname());
   const { data: appConfig, refetch: refetchAppConfig } = useAppConfig();
   // Two RN Modals on screen at once is not a state to rely on, so the
   // announcement also waits out the push-notifications explainer.
@@ -171,7 +177,7 @@ const OtaUpdateGate: React.FC<Props> = ({ splashDone }) => {
 
   return (
     <Modal
-      visible={cardVisible || announcement.visible}
+      visible={(cardVisible && !heldForOpening) || announcement.visible}
       transparent
       animationType="fade"
       onRequestClose={dismiss}
