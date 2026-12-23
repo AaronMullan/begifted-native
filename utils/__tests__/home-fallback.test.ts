@@ -110,7 +110,7 @@ describe("pickHomeFallback", () => {
   it("points at About You when nothing has been written there", () => {
     expect(
       pick({ preferences: preferences({ synthesized_giver_profile: null }) })
-    ).toMatchObject({ id: "about_you", href: "/settings/gifting" });
+    ).toMatchObject({ id: "about_you", href: "/settings/gifting?from=home" });
     expect(pick({ preferences: null }).id).toBe("about_you");
   });
 

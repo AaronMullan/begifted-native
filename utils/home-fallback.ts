@@ -61,9 +61,11 @@ const RULES: Record<
   about_you: ({ preferences }) => {
     if (preferences === undefined) return null;
     // The same test About You uses to show its empty state.
+    // `from` tells About You, which lives in the Settings stack, that back
+    // returns to Home.
     return preferences?.synthesized_giver_profile?.trim()
       ? null
-      : { href: "/settings/gifting" };
+      : { href: "/settings/gifting?from=home" };
   },
   photo: ({ recipients }) => {
     const person = recipients.find((r) => !r.photo_url?.trim());
