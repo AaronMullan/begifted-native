@@ -83,6 +83,16 @@ const LAST_RESORT: HomeFallbackCopy = {
   body: "Tell BeGifted a little more about someone whenever you think of it.",
 };
 
+/**
+ * The note on the welcome screen, which replaces Home until someone has been
+ * added, so the set below never runs there. It opens nothing: the two ways
+ * to add someone sit directly above it.
+ */
+export const HOME_WELCOME_MESSAGE = {
+  title: "Who's hard to buy for?",
+  support: "Let's start there.",
+};
+
 /** The built-in set, in priority order. `app_config.home_messages` replaces
  * it when set. */
 export const DEFAULT_HOME_FALLBACKS: HomeFallbackCopy[] = [

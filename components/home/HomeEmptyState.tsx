@@ -1,4 +1,10 @@
-import { Platform, Pressable, StyleSheet, View } from "react-native";
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
 import { Text } from "react-native-paper";
 import { Image } from "expo-image";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -11,12 +17,15 @@ import ContactPicker from "../ContactPicker";
 import ContactsAccessIntro from "../ContactsAccessIntro";
 import ContactsImportFailedModal from "../ContactsImportFailedModal";
 import GroupAddIcon from "./GroupAddIcon";
+import { HomeFallbackMessageCard } from "./HomeMessageCard";
+import { HOME_WELCOME_MESSAGE } from "../../utils/home-fallback";
 import { useContactImportFlow } from "../../hooks/use-contact-import-flow";
 
 /**
  * Dashboard empty state for users with no recipients yet (Figma 4306:1679):
- * Welcome headline, the two add-people CTA cards from the People tab, and a
- * full-bleed photo collage strip pinned above the bottom nav.
+ * Welcome headline, the two add-people CTA cards from the People tab, Home's
+ * message area, and a full-bleed photo collage strip pinned above the bottom
+ * nav.
  */
 export default function HomeEmptyState() {
   const navClearance = useNavClearance();
@@ -57,52 +66,68 @@ export default function HomeEmptyState() {
 
   return (
     <View style={styles.root}>
-      <View style={styles.content}>
-        <Text style={styles.title}>Welcome{"\n"}to BeGifted</Text>
-        <Text style={styles.subtitle}>
-          Let&apos;s get started by adding your people.
-        </Text>
-        <View style={styles.ctaGroup}>
-          <CtaCard
-            solid
-            icon={<GroupAddIcon color={Colors.brand.gold} size={30} />}
-            label="Import From Contacts"
-            subtext="(Easy and reliable)"
-            onPress={handleImportPress}
-            disabled={contactsLoading}
-            accessibilityLabel="Import from contacts"
+      {/* The frame's layout fits a 874pt screen exactly. On anything shorter
+          the column scrolls, so the message stays clear of the nav and the
+          photo strip keeps its height. */}
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        alwaysBounceVertical={false}
+        showsVerticalScrollIndicator={false}
+        contentInsetAdjustmentBehavior="never"
+      >
+        <View style={styles.content}>
+          <Text style={styles.title}>Welcome{"\n"}to BeGifted</Text>
+          <Text style={styles.subtitle}>
+            Let&apos;s get started by adding your people.
+          </Text>
+          <View style={styles.ctaGroup}>
+            <CtaCard
+              solid
+              icon={<GroupAddIcon color={Colors.brand.gold} size={30} />}
+              label="Import From Contacts"
+              subtext="(Easy and reliable)"
+              onPress={handleImportPress}
+              disabled={contactsLoading}
+              accessibilityLabel="Import from contacts"
+            />
+            <CtaCard
+              icon={
+                <MaterialIcons name="add" size={24} color={Colors.brand.gold} />
+              }
+              label="Add People Manually"
+              subtext="(You do you)"
+              onPress={handleAddManually}
+              accessibilityLabel="Add people manually"
+            />
+          </View>
+          <View style={styles.message}>
+            <HomeFallbackMessageCard
+              title={HOME_WELCOME_MESSAGE.title}
+              support={HOME_WELCOME_MESSAGE.support}
+            />
+          </View>
+        </View>
+        <View style={styles.collage}>
+          <Image
+            source={require("../../assets/images/home-empty-photo-left.jpg")}
+            style={styles.photoLeft}
+            contentFit="cover"
           />
-          <CtaCard
-            icon={
-              <MaterialIcons name="add" size={24} color={Colors.brand.gold} />
-            }
-            label="Add People Manually"
-            subtext="(You do you)"
-            onPress={handleAddManually}
-            accessibilityLabel="Add people manually"
+          <View style={styles.stripeRose} />
+          <Image
+            source={require("../../assets/images/home-empty-photo-middle.jpg")}
+            style={styles.photoMiddle}
+            contentFit="cover"
+          />
+          <View style={styles.stripeGold} />
+          <Image
+            source={require("../../assets/images/home-empty-photo-right.jpg")}
+            style={styles.photoRight}
+            contentFit="cover"
           />
         </View>
-      </View>
-      <View style={styles.collage}>
-        <Image
-          source={require("../../assets/images/home-empty-photo-left.jpg")}
-          style={styles.photoLeft}
-          contentFit="cover"
-        />
-        <View style={styles.stripeRose} />
-        <Image
-          source={require("../../assets/images/home-empty-photo-middle.jpg")}
-          style={styles.photoMiddle}
-          contentFit="cover"
-        />
-        <View style={styles.stripeGold} />
-        <Image
-          source={require("../../assets/images/home-empty-photo-right.jpg")}
-          style={styles.photoRight}
-          contentFit="cover"
-        />
-      </View>
-      <View style={{ height: navClearance }} />
+        <View style={{ height: navClearance }} />
+      </ScrollView>
 
       <ContactsAccessIntro
         visible={accessIntroVisible}
@@ -178,9 +203,15 @@ const CtaCard: React.FC<CtaCardProps> = ({
 // Geometry from the 402pt frame: 359x100 cards at the gutter, icon column 29pt
 // in with the text column starting 75pt in; collage strip 173pt tall running
 // photo/rose stripe/photo/gold stripe/photo at widths 142/35/99/17/109.
+// The message sits in the same rhythm as the two cards above it.
+const CTA_GAP = 13;
+
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
   },
   content: {
     maxWidth: 800,
@@ -188,6 +219,7 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     paddingHorizontal: Spacing.screenGutter,
     paddingTop: 12,
+    paddingBottom: CTA_GAP,
   },
   title: {
     ...Typography.h1,
@@ -200,7 +232,10 @@ const styles = StyleSheet.create({
   },
   ctaGroup: {
     marginTop: 50,
-    gap: 13,
+    gap: CTA_GAP,
+  },
+  message: {
+    marginTop: CTA_GAP,
   },
   card: {
     minHeight: 100,
