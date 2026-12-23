@@ -11,12 +11,14 @@ import {
 import { Button, Text } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Updates from "expo-updates";
-import { useRouter } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import { useAppConfig } from "../hooks/use-app-config";
 import { useInvitesAnnouncement } from "../hooks/use-invites-announcement";
 import { usePushIntroVisible } from "../lib/push-intro-visibility";
 import type { WhatsNewSection } from "../lib/api";
 import { Colors } from "../lib/colors";
+import { isPreHomeRoute } from "../lib/pre-home-route";
+import { useRenderCrashed } from "../lib/render-crash";
 import { Typography } from "../lib/typography";
 
 // Chip fill pixel-sampled from the What's New mock (no palette token binds to
@@ -31,6 +33,10 @@ const CARD_VERTICAL_MARGIN = 24;
 // fill the card at accessibility sizes, and the label is clipped by the
 // button's fixed content height.
 const FIXED_TEXT_MAX_FONT_SCALE = 1.4;
+
+// Longer than an RN Modal's fade, so a modal that closed as the hold lifted
+// is fully gone before the card presents.
+const HOLD_RELEASE_SETTLE_MS = 600;
 
 const MONTH_NAMES = [
   "January",
@@ -95,6 +101,29 @@ const OtaUpdateGate: React.FC<Props> = ({ splashDone }) => {
   // Two RN Modals on screen at once is not a state to rely on, so the
   // announcement also waits out the push-notifications explainer.
   const pushIntroVisible = usePushIntroVisible();
+  // A fresh install downloads any published update during its first minutes,
+  // which are spent in signup and the opening conversation. The card and its
+  // restart wait until the person is inside the app; the downloaded update
+  // runs on the next cold start either way. A render crash lifts the hold:
+  // the restart is then the only way to the fix without a force-quit.
+  const pathname = usePathname();
+  const renderCrashed = useRenderCrashed();
+  const updateHeld = !renderCrashed && isPreHomeRoute(pathname);
+  // The opening ends by closing the explainer and replacing the route in the
+  // same tick. iOS drops a modal presented while another is still fading out,
+  // and nothing would present the card again, so it waits out that fade.
+  const [holdSettled, setHoldSettled] = useState(false);
+  useEffect(() => {
+    if (updateHeld) return;
+    const timer = setTimeout(
+      () => setHoldSettled(true),
+      HOLD_RELEASE_SETTLE_MS
+    );
+    return () => {
+      clearTimeout(timer);
+      setHoldSettled(false);
+    };
+  }, [updateHeld]);
   const announcement = useInvitesAnnouncement(
     updateOffered || !splashDone || pushIntroVisible
   );
@@ -171,7 +200,7 @@ const OtaUpdateGate: React.FC<Props> = ({ splashDone }) => {
 
   return (
     <Modal
-      visible={cardVisible || announcement.visible}
+      visible={(cardVisible && holdSettled) || announcement.visible}
       transparent
       animationType="fade"
       onRequestClose={dismiss}
