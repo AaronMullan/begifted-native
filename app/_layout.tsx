@@ -18,6 +18,7 @@ import BottomNav from "../components/BottomNav";
 import GiftActionDrawerProvider from "../components/gifts/GiftActionDrawerProvider";
 import GlobalSnackbar from "../components/GlobalSnackbar";
 import OtaUpdateGate from "../components/OtaUpdateGate";
+import { markRenderCrashed } from "../lib/render-crash";
 import OfflineBanner from "../components/OfflineBanner";
 import PushNotificationsIntro from "../components/PushNotificationsIntro";
 import InviteLinkPreview from "../components/open/InviteLinkPreview";
@@ -100,6 +101,7 @@ class ErrorBoundary extends React.Component<
   }
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     console.error("Uncaught render error:", error);
+    markRenderCrashed();
     Sentry.captureException(error, {
       contexts: { react: { componentStack: errorInfo.componentStack } },
     });
