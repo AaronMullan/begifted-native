@@ -28,7 +28,7 @@ import {
 } from "@/lib/signup-name";
 import { StateCopy } from "../../lib/state-copy";
 import { isLeakedPasswordError } from "../../lib/password-errors";
-import SignUpErrorModal from "./SignUpErrorModal";
+import SignUpErrorModal from "../SignUpErrorModal";
 import { nameColumns } from "../../lib/name-parts";
 import type { NameParts } from "../../lib/name-parts";
 

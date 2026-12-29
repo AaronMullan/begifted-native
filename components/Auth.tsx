@@ -34,6 +34,8 @@ import {
 import { nameColumns } from "@/lib/name-parts";
 import type { NameParts } from "@/lib/name-parts";
 import { StateCopy } from "../lib/state-copy";
+import { isLeakedPasswordError } from "../lib/password-errors";
+import SignUpErrorModal from "./SignUpErrorModal";
 
 type FormData = {
   email: string;
@@ -52,6 +54,7 @@ export default function Auth() {
   const [loading, setLoading] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [message, setMessage] = useState("");
+  const [signUpError, setSignUpError] = useState<string | null>(null);
   const [isSignUp, setIsSignUp] = useState(false);
   const [acceptedLegal, setAcceptedLegal] = useState(false);
   const [firstName, setFirstName] = useState("");
@@ -106,7 +109,7 @@ export default function Auth() {
     try {
       const config = await fetchAppConfig();
       if (!config.signups_enabled) {
-        setMessage(StateCopy.disabled("Signing up"));
+        setSignUpError(StateCopy.disabled("Signing up"));
         setLoading(false);
         return;
       }
@@ -134,10 +137,12 @@ export default function Auth() {
     });
 
     if (error) {
-      setMessage(`Error: ${error.message}`);
+      setSignUpError(
+        isLeakedPasswordError(error) ? StateCopy.passwordLeaked : error.message
+      );
     } else if (signUpData.user?.identities?.length === 0) {
-      setMessage(
-        "Error: An account with this email already exists. Try signing in instead."
+      setSignUpError(
+        "An account with this email already exists. Try signing in instead."
       );
     } else if (signUpData.session) {
       if (signUpData.user) {
@@ -409,7 +414,9 @@ export default function Auth() {
               disabled={loading || (isSignUp && !acceptedLegal)}
               beforeSignIn={isSignUp ? signupsDisabledMessage : undefined}
               onSignedIn={() => setMessage("")}
-              onError={(error) => setMessage(`Error: ${error}`)}
+              onError={(error) =>
+                isSignUp ? setSignUpError(error) : setMessage(`Error: ${error}`)
+              }
             />
           </View>
 
@@ -434,6 +441,10 @@ export default function Auth() {
           )}
         </View>
       </ScrollView>
+      <SignUpErrorModal
+        message={signUpError}
+        onClose={() => setSignUpError(null)}
+      />
     </KeyboardAvoidingView>
   );
 }

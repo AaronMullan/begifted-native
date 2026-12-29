@@ -1,8 +1,8 @@
 import { Modal, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
-import { Colors } from "../../lib/colors";
-import { Typography } from "../../lib/typography";
-import { PrimaryCta } from "../PrimaryCta";
+import { Colors } from "../lib/colors";
+import { Typography } from "../lib/typography";
+import { PrimaryCta } from "./PrimaryCta";
 
 type SignUpErrorModalProps = {
   /** The error to show; null keeps the dialog closed. */
@@ -25,8 +25,10 @@ const SignUpErrorModal: React.FC<SignUpErrorModalProps> = ({
     animationType="fade"
     onRequestClose={onClose}
   >
-    <Pressable style={styles.backdrop} onPress={onClose}>
-      <Pressable style={styles.card} onPress={() => {}}>
+    {/* The wrappers only catch taps; left accessible they would swallow the
+        button into one element. */}
+    <Pressable style={styles.backdrop} onPress={onClose} accessible={false}>
+      <Pressable style={styles.card} onPress={() => {}} accessible={false}>
         <Text style={styles.title} accessibilityRole="header">
           Sign Up Error
         </Text>
