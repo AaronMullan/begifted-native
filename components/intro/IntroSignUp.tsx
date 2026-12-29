@@ -27,6 +27,8 @@ import {
   markPendingSignUpName,
 } from "@/lib/signup-name";
 import { StateCopy } from "../../lib/state-copy";
+import { isLeakedPasswordError } from "../../lib/password-errors";
+import SignUpErrorModal from "../SignUpErrorModal";
 import { nameColumns } from "../../lib/name-parts";
 import type { NameParts } from "../../lib/name-parts";
 
@@ -71,7 +73,13 @@ async function performSignUp(
     },
   });
 
-  if (error) return { error: error.message };
+  if (error) {
+    return {
+      error: isLeakedPasswordError(error)
+        ? StateCopy.passwordLeaked
+        : error.message,
+    };
+  }
   if (data.user?.identities?.length === 0) {
     return {
       error:
@@ -240,8 +248,6 @@ export default function IntroSignUp({
           </Text>
         </View>
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-
         <LegalAcceptanceCheckbox
           accepted={acceptedLegal}
           onToggle={setAcceptedLegal}
@@ -281,6 +287,7 @@ export default function IntroSignUp({
           Already have an account? Sign in
         </Button>
       </ScrollView>
+      <SignUpErrorModal message={error} onClose={() => setError(null)} />
     </KeyboardAvoidingView>
   );
 }
@@ -320,10 +327,6 @@ const styles = StyleSheet.create({
   fieldLabel: {
     color: Colors.brand.mediumTeal,
     marginLeft: 4,
-  },
-  error: {
-    color: Colors.brand.rose,
-    marginTop: 4,
   },
   button: {
     borderRadius: Radii.pill,

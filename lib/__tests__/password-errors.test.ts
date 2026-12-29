@@ -1,5 +1,5 @@
 import { AuthApiError, AuthWeakPasswordError } from "@supabase/supabase-js";
-import { passwordSaveError } from "../password-errors";
+import { isLeakedPasswordError, passwordSaveError } from "../password-errors";
 import { StateCopy } from "../state-copy";
 
 const SAVE_FAILED = StateCopy.saveFailed("your new password");
@@ -23,6 +23,20 @@ describe("passwordSaveError", () => {
     ).toBe(SAVE_FAILED);
     expect(passwordSaveError(new Error("Network request failed"))).toBe(
       SAVE_FAILED
+    );
+  });
+});
+
+describe("isLeakedPasswordError", () => {
+  it("is true only for a password refused as breached", () => {
+    expect(
+      isLeakedPasswordError(new AuthWeakPasswordError("weak", 422, ["pwned"]))
+    ).toBe(true);
+    expect(
+      isLeakedPasswordError(new AuthWeakPasswordError("weak", 422, ["length"]))
+    ).toBe(false);
+    expect(isLeakedPasswordError(new Error("Network request failed"))).toBe(
+      false
     );
   });
 });
